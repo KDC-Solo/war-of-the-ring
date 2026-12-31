@@ -5,6 +5,7 @@ import { boardView } from './boardView';
 import { Icon, SettlementIcon } from './icons';
 import { Begin, PlayFlow } from './PlayFlow';
 import { RegionCard } from './RegionCard';
+import { idOf } from '../engine/game/describe';
 import { SetupFlow, placeByTap } from './SetupFlow';
 import { Sheet } from './Sheet';
 import { useGame } from './useGame';
@@ -48,14 +49,17 @@ export function App() {
   const [guide, setGuide] = useState<string | null>(null);
   /** Something from the history, shown on the map. */
   const [past, setPast] = useState<{ marks: Marks; title: string } | null>(null);
+  /** A place from the list of board changes, pointed out on the map. */
+  const [spot, setSpot] = useState<number | null>(null);
   const text = useTextSize(), awake = useKeepAwake(), sitting = useSitting();
   const [folded, setFolded] = useState(false);
 
   const view = useMemo(() => (play.table ? boardView(play.table.g) : s), [play.table, play.beat, s]);
 
-  useEffect(() => setPast(null), [play.beat]);
+  useEffect(() => { setPast(null); setSpot(null); }, [play.beat]);
 
   const select = (id: string | null) => {
+    setSpot(null);
     // While something is being asked, the lit regions are the answers.
     if (id && marks?.pick && !past && !found && (marks.anywhere || marks.regions.includes(id))) { setSelected(null); return marks.pick(id); }
     const placed = id && placeByTap(s, marks, id);
@@ -64,6 +68,7 @@ export function App() {
     setSelected(id === selected ? null : id);
   };
   const goTo = useCallback((id: string) => {
+    setSpot(null);
     setSelected(id);
     setFound(id);
     setSheet(null);
@@ -71,7 +76,7 @@ export function App() {
   const close = () => { setSelected(null); setFound(null); };
 
   // Finding a region moves the view there, but leaves the setup marks alone.
-  const shown: Marks | null = found ? { ...(marks ?? { regions: [] }), focus: [found, ...region(found).adjacent], key: `find-${found}` } : past?.marks ?? marks;
+  const shown: Marks | null = found ? { ...(marks ?? { regions: [] }), focus: [found, ...region(found).adjacent], key: `find-${found}` } : spot !== null ? { ...(marks ?? { regions: [] }), focus: [idOf(spot), ...region(idOf(spot)).adjacent], key: `spot-${spot}` } : past?.marks ?? marks;
 
   return (
     <div className={`app${folded ? ' folded' : ''}`}>
@@ -85,7 +90,7 @@ export function App() {
         <button type="button" className="icon-btn" onClick={() => setSheet('menu')} aria-label="Menu"><Icon name="menu" /></button>
       </header>
       {newer && <button type="button" className="newer" onClick={() => location.reload()}>New version ready. <b>Update</b></button>}
-      <BoardMap state={view} marks={shown} selected={selected} onSelect={select} textScale={text.scale}>
+      <BoardMap state={view} marks={shown} spot={spot === null ? null : idOf(spot)} selected={selected} onSelect={select} textScale={text.scale}>
         {past && <button type="button" className="past" onClick={() => setPast(null)}>{past.title}<Icon name="close" size={18} /></button>}
       </BoardMap>
       <aside className="panel" aria-label="Current step">
@@ -93,11 +98,11 @@ export function App() {
           <Icon name={folded ? 'up' : 'down'} size={18} />{folded && (s.stage === 'setup' && !play.table ? 'Back to setup' : 'Back to the game')}
         </button>
         {/* A game in progress comes first: it may have come from a file, on a device that never did the setup. */}
-        {play.table ? <PlayFlow play={play} onMarks={setMarks} sitting={sitting} onGuide={setGuide} /> : s.stage === 'setup' ? <SetupFlow game={game} onMarks={setMarks} /> : <Begin side={s.side ?? 'free'} onStart={play.start} />}
+        {play.table ? <PlayFlow spot={spot} onSpot={(r) => { close(); setPast(null); setSpot(r === spot ? null : r); }} play={play} onMarks={setMarks} sitting={sitting} onGuide={setGuide} /> : s.stage === 'setup' ? <SetupFlow game={game} onMarks={setMarks} /> : <Begin side={s.side ?? 'free'} onStart={play.start} />}
       </aside>
       {selected && <RegionCard id={selected} state={view} onClose={close} onGo={goTo} />}
       {sheet === 'find' && <FindSheet onClose={() => setSheet(null)} onPick={goTo} />}
-      {sheet === 'history' && play.table && <HistorySheet me={play.table.me} history={play.table.history} onClose={() => setSheet(null)} onShow={(m, title) => { close(); setPast({ marks: m, title }); setSheet(null); }} />}
+      {sheet === 'history' && play.table && <HistorySheet me={play.table.me} history={play.table.history} onClose={() => setSheet(null)} onShow={(m, title) => { close(); setSpot(null); setPast({ marks: m, title }); setSheet(null); }} />}
       {guide !== null && <GuideSheet me={play.table ? play.table.me : s.side === 'shadow' ? 1 : 0} chapter={guide} onClose={() => setGuide(null)} />}
       {sitting.away !== null && guide === null && play.table && play.table.stop.type !== 'over' && <Welcome me={play.table.me} g={play.table.g} away={sitting.away} onGuide={() => { sitting.welcomed(); setGuide(''); }} onClose={sitting.welcomed} />}
       {sheet === 'menu' && <MenuSheet play={play} settings={{ theme, flip, text, awake, sitting }} screen={screen} onClose={() => setSheet(null)} onNew={() => { close(); play.end(); game.restart(); setSheet(null); }} />}

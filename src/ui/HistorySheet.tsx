@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FP, SH, type Side } from '../engine/game/board';
 import { idOf } from '../engine/game/describe';
 import type { Story } from '../engine/game/table';
+import { region } from '../engine/regions';
 import type { Marks } from './BoardMap';
 import { Icon } from './icons';
 import { Board, NewsList } from './PlayFlow';
@@ -33,7 +34,7 @@ export function HistorySheet({ me, history, onClose, onShow }: { me: Side; histo
             {story.lines.map((l) => <p key={l}>{l}</p>)}
             {story.why && <p className="why">{story.why}</p>}
             <NewsList list={story.items} />
-            <Board list={story.changes} title="What changed" />
+            <Board list={story.changes} title="What changed" spot={null} onSpot={(r) => onShow({ regions: [idOf(r)], focus: [idOf(r), ...region(idOf(r)).adjacent], key: `story-${open}-${r}` }, `Turn ${story.turn}: ${region(idOf(r)).name}`)} />
             {(story.regions.length > 0 || story.changes.some((c) => c.c === 'region')) && (
               <button type="button" className="btn with-icon" onClick={() => onShow({
                 regions: story.arrows.length ? story.regions.map(idOf) : [...new Set([...story.regions, ...story.changes.flatMap((c) => (c.c === 'region' ? [c.region] : []))])].map(idOf),

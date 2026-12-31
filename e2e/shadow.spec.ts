@@ -83,3 +83,33 @@ test('the Nazgûl can fly from the very first turn', async ({ page }) => {
   await go(page);
   await expect(page.locator('[data-piece=trollshaws] .army')).toHaveCount(1);
 });
+
+test('tapping a place under "Change your board to match" points it out on the map', async ({ page }) => {
+  await go(page);
+  // On to the first move of the Free Peoples that changes an army.
+  const place = page.getByTestId('rival-move').locator('.todo-region button');
+  for (let i = 0; i < 80 && !(await place.count()); i++) {
+    const at = await id(page);
+    if (at === 'roll') await page.getByRole('button', { name: 'Roll for me' }).click();
+    else if (at === 'rival-move') await go(page);
+    else if (at === 'your-turn') {
+      const aside = page.getByRole('button', { name: 'Set the die aside' });
+      if (!(await aside.count())) await page.getByRole('group', { name: 'Your dice' }).getByRole('button').first().click();
+      await aside.click();
+      await go(page);
+    } else { const c = page.locator('.choices .btn').first(); if (await c.count()) await c.click(); else await page.locator('.panel-foot .btn').first().click(); }
+  }
+  const first = place.first(), name = await first.locator('b').innerText();
+  await first.click();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  const region = await page.locator('[data-spot]').getAttribute('data-spot');
+  await expect(page.locator(`[data-region=${region}] title`)).toHaveText(name);
+  // It is on screen, above the panel.
+  await expect.poll(async () => {
+    const r = (await page.locator('.spot-line').boundingBox())!, m = (await page.getByTestId('map').boundingBox())!, x = r.x + r.width / 2, y = r.y + r.height / 2;
+    return x > m.x && x < m.x + m.width && y > m.y && y < m.y + m.height;
+  }).toBe(true);
+  await expect(page.locator('.arrow-line').or(page.locator('.cell.lit')).first()).toBeAttached();
+  await first.click();
+  await expect(page.locator('[data-spot]')).toHaveCount(0);
+});

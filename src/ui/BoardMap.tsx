@@ -164,12 +164,13 @@ export function BoardMap({
   selected,
   onSelect,
   textScale = 1,
-  children,
-}: {
+  children, spot: spotted }: {
   textScale?: number;
   state: BoardView;
   marks: Marks | null;
   selected: string | null;
+  /** One region pointed out, whatever else is lit. */
+  spot?: string | null;
   onSelect: (id: string | null) => void;
   children?: ReactNode;
 }) {
@@ -232,7 +233,7 @@ export function BoardMap({
               const full = r.name.length * fs * 0.44;
               const lines = full > (a.box.x1 - a.box.x0) * 0.86 ? twoLines(r.name) : [r.name];
               const wide = Math.max(...lines.map((l) => l.length)) * fs * 0.44;
-              const named = (fs * s > 8.6 && wide < (a.box.x1 - a.box.x0) * 1.1) || selected === a.id || (lit.has(a.id) && s > 0.62);
+              const named = (fs * s > 8.6 && wide < (a.box.x1 - a.box.x0) * 1.1) || selected === a.id || spotted === a.id || (lit.has(a.id) && s > 0.62);
               const ring = (state.fellowship.mordor ?? -1) >= 0 ? a.id === 'gorgoroth' : state.fellowship.region === a.id;
               const shut = state.inside?.[a.id], people = state.people?.[a.id], taken = state.taken?.[a.id];
               // Stacked upward from the name: army, then settlement.
@@ -284,6 +285,7 @@ export function BoardMap({
               );
             })}
           </g>
+          {spotted && <g className="spot" data-spot={spotted}><path className="spot-edge" d={area(spotted).d} /><path className="spot-line" d={area(spotted).d} /></g>}
           {marks?.arrows && (
             <g className={`arrows ${marks.side ?? 'shadow'}`}>
               {marks.arrows.map(([a, b], i) => <Arrow key={i} from={spot(a)} to={spot(b)} scale={ps} />)}

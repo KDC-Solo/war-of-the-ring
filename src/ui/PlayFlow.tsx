@@ -64,19 +64,27 @@ const MARK: Record<Extract<Change, { c: 'say' }>['icon'], string> = {
   war: 'M4 4l13 13M20 4 7 17M15 19l4-4M9 19l-4-4', flag: 'M7 21V3h11l-3 4 3 4H7', ring: 'M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z', person: 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM6 20c0-5 2-7.5 6-7.5s6 2.5 6 7.5', card: 'M6 3h12v18H6Z',
   eye: 'M2 12c3-4.7 6.5-7 10-7s7 2.3 10 7c-3 4.7-6.5 7-10 7s-7-2.3-10-7ZM12 6.5c1.8 3.7 1.8 7.3 0 11-1.8-3.7-1.8-7.3 0-11Z',
 };
-export function Board({ list, title }: { list: Change[]; title: string }) {
+/** Tapping a place in a list shows it on the map; tapping it again goes back. */
+export interface Spotting { spot: number | null; onSpot: (r: number) => void }
+const Place = ({ r, spot, onSpot, children }: Spotting & { r: number; children: ReactNode }) => (
+  <button type="button" aria-pressed={spot === r} title={`Show ${regionName(r)} on the map`} onClick={() => onSpot(r)}>
+    <span className="todo-text">{children}</span>
+    <svg className="pin" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" aria-hidden><path d="M12 21.5C8 16.5 5.5 13 5.5 9.5a6.5 6.5 0 0 1 13 0c0 3.5-2.5 7-6.5 12Z" /><circle cx="12" cy="9.5" r="2.3" /></svg>
+  </button>
+);
+export function Board({ list, title, spot, onSpot }: { list: Change[]; title: string } & Spotting) {
   if (!list.length) return null;
   return (
     <section className="todo" data-testid="todo">
       <h2>{title}</h2>
       <ul>
         {list.map((x, i) => x.c === 'say'
-          ? <li key={i}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={MARK[x.icon]} /></svg><span>{x.text}</span></li>
+          ? <li key={i}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={MARK[x.icon]} /></svg>{x.region === undefined ? <span>{x.text}</span> : <Place r={x.region} {...{ spot, onSpot }}>{x.text}</Place>}</li>
           : (
             <li key={i} className="todo-region">
-              <b>{regionName(x.region)}</b>
+              <Place r={x.region} {...{ spot, onSpot }}><b>{regionName(x.region)}</b>
               <span className="todo-figs"><Figs army={x.free} /><Figs army={x.shadow} />{x.people.length > 0 && <span className="fig-words">{x.people.map(who).join(', ')}</span>}
-                {!Object.keys(x.free).length && !Object.keys(x.shadow).length && !x.people.length && <span className="hint">empty</span>}</span>
+                {!Object.keys(x.free).length && !Object.keys(x.shadow).length && !x.people.length && <span className="hint">empty</span>}</span></Place>
             </li>
           ))}
       </ul>
@@ -85,7 +93,7 @@ export function Board({ list, title }: { list: Change[]; title: string }) {
 }
 
 // ---- the panel --------------------------------------------------------------------------------------------------------
-export function PlayFlow({ play, onMarks, sitting, onGuide }: { play: Play; onMarks: (m: Marks | null) => void; sitting: Sitting; onGuide: (chapter: string) => void }) {
+export function PlayFlow({ play, onMarks, sitting, onGuide, spot, onSpot }: Spotting & { play: Play; onMarks: (m: Marks | null) => void; sitting: Sitting; onGuide: (chapter: string) => void }) {
   const t = play.table!, { beat } = play;
   const news = useMemo(() => items(t.news, t.me), [t, beat]);
   const board = useMemo(() => changes(t.before, t.g, t.me), [t, beat]);
@@ -95,12 +103,12 @@ export function PlayFlow({ play, onMarks, sitting, onGuide }: { play: Play; onMa
   // After the Shadow's move the board is matched there, so this is about your own.
   const topic = TOPIC[s.type === 'pick' ? s.q.why : s.type === 'dice' ? (s.q.type === 'action_dice' ? 'action_dice' : s.q.why) : s.type];
   const reminder = topic && <Reminder key={topic} me={t.me} topic={topic} sitting={sitting} onGuide={onGuide} />;
-  const recap = <>{news.length > 0 && <NewsList list={news} />}<Board list={board} title="Your board now" /></>;
+  const recap = <>{news.length > 0 && <NewsList list={news} />}<Board list={board} title="Your board now" {...{ spot, onSpot }} /></>;
   return (
     <>
       <Score g={t.g} me={t.me} />
       {play.trouble && <p className="warn" role="alert">{play.trouble}</p>}
-      {s.type === 'rival' ? <RivalMove key={beat} {...props} stop={s} news={news} board={board} reminder={reminder} />
+      {s.type === 'rival' ? <RivalMove key={beat} {...props} stop={s} news={news} board={board} {...{ spot, onSpot }} reminder={reminder} />
         : s.type === 'dice' ? <RollPanel key={beat} {...props} stop={s} onRoll={play.roll} recap={recap} reminder={reminder} />
           : s.type === 'over' ? <Over key={beat} t={t} onMarks={onMarks} recap={recap} onNew={play.end} />
             : s.q.why === 'action' ? <ActionPanel {...props} news={recap} reminder={reminder} />
@@ -109,7 +117,7 @@ export function PlayFlow({ play, onMarks, sitting, onGuide }: { play: Play; onMa
   );
 }
 
-function RivalMove({ t, beat, onAnswer, onMarks, stop, news, board, reminder }: PanelProps & { stop: Extract<Stop, { type: 'rival' }>; news: Item[]; board: Change[]; reminder: ReactNode }) {
+function RivalMove({ t, beat, onAnswer, onMarks, stop, news, board, reminder, spot, onSpot }: PanelProps & Spotting & { stop: Extract<Stop, { type: 'rival' }>; news: Item[]; board: Change[]; reminder: ReactNode }) {
   const them = t.them, theirs = sideCls(them), told = describeChoice(them, stop.act), why = t.from ? reason(t.from, t.g, them, t.me) : null;
   const touched = board.flatMap((x) => (x.c === 'region' ? [x.region] : []));
   useLayoutEffect(() => {
@@ -124,7 +132,7 @@ function RivalMove({ t, beat, onAnswer, onMarks, stop, news, board, reminder }: 
         {told.lines.map((l) => <p key={l}>{l}</p>)}
         {why && <p className="why">{why}</p>}
         <NewsList list={news} />
-        <Board list={board} title="Change your board to match" />
+        <Board list={board} title="Change your board to match" {...{ spot, onSpot }} />
         {reminder}
       </div>
       <footer className="panel-foot"><button type="button" className="btn primary" onClick={() => onAnswer(null)}>{board.length ? 'Board matches, go on' : 'Go on'}</button></footer>
