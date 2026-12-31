@@ -110,3 +110,33 @@ test('a new game asks first', async ({ page }) => {
   await page.getByRole('button', { name: 'Start a new game' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Board and Fellowship');
 });
+
+test('the map follows the finger, even when all of it is on screen', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'touch only');
+  await still(page);
+  const cdp = await page.context().newCDPSession(page);
+  const place = async () => (await page.locator('[data-region=rivendell]').boundingBox())!;
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const drag = async (dx: number, dy: number) => {
+    const a = await place();
+    await touch('touchStart', 200, 220);
+    for (let i = 1; i <= 10; i++) await touch('touchMove', 200 + (dx * i) / 10, 220 + (dy * i) / 10);
+    // While the finger is still down the picture has already moved.
+    await page.waitForTimeout(60);
+    const mid = await place();
+    await touch('touchEnd');
+    await page.waitForTimeout(60);
+    const b = await place();
+    expect(Math.abs(mid.x - b.x) + Math.abs(mid.y - b.y)).toBeLessThan(2);
+    return [b.x - a.x, b.y - a.y];
+  };
+  await page.getByRole('button', { name: 'Show the whole map' }).click();
+  await still(page);
+  const [x, y] = await drag(70, 40);
+  expect(Math.abs(x! - 70)).toBeLessThan(3);
+  expect(Math.abs(y! - 40)).toBeLessThan(3);
+  // Close up, two long drags in a row, further than the picture reaches.
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Zoom in' }).click();
+  for (const by of [-150, -150]) expect(Math.abs((await drag(by, 0))[0]! - by)).toBeLessThan(3);
+  await expect(page.getByTestId('region-card')).toHaveCount(0);
+});

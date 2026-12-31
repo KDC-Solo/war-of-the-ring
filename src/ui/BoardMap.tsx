@@ -168,7 +168,7 @@ export function BoardMap({
   onSelect: (id: string | null) => void;
   children?: ReactNode;
 }) {
-  const { frame, size, view, handlers, flyTo, zoomBy, isTap } = usePanZoom();
+  const { frame, stage, size, view, pad, flyTo, zoomBy, isTap } = usePanZoom();
   const { s } = view;
 
   const key = marks?.key ?? '';
@@ -194,9 +194,10 @@ export function BoardMap({
   };
 
   return (
-    <div className="map" ref={frame} {...handlers} data-testid="map" data-scale={s.toFixed(3)}>
-      <svg width={size.w} height={size.h} role="group" aria-label="Map of the board" onClick={tap(null)}>
-        <g transform={`translate(${view.x} ${view.y}) scale(${s})`}>
+    <div className="map" ref={frame} data-testid="map" data-scale={s.toFixed(3)}>
+      <div className="stage" ref={stage}>
+      <svg width={size.w + 2 * pad.x} height={size.h + 2 * pad.y} style={{ left: -pad.x, top: -pad.y }} role="group" aria-label="Map of the board" onClick={tap(null)}>
+        <g transform={`translate(${view.x + pad.x} ${view.y + pad.y}) scale(${s})`}>
           <Ground />
           <g className="cells">
             {AREAS.map((a) => {
@@ -285,6 +286,7 @@ export function BoardMap({
           )}
         </g>
       </svg>
+      </div>
       <div className="map-tools">
         <button type="button" onClick={() => zoomBy(1.5)} aria-label="Zoom in"><Icon name="plus" /></button>
         <button type="button" onClick={() => zoomBy(1 / 1.5)} aria-label="Zoom out"><Icon name="minus" /></button>
