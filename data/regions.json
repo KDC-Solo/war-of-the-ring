@@ -1,0 +1,1881 @@
+{
+ "status": "checked by hand against the real board: 105 of 105, no problems",
+ "regions": [
+  {
+   "id": "forlindon",
+   "name": "Forlindon",
+   "x": 492,
+   "y": 434,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "grey_havens"
+   ]
+  },
+  {
+   "id": "north_ered_luin",
+   "name": "North Ered Luin",
+   "x": 588,
+   "y": 366,
+   "nation": "dwarves",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "ered_luin",
+    "evendim"
+   ]
+  },
+  {
+   "id": "ered_luin",
+   "name": "Ered Luin",
+   "x": 573,
+   "y": 425,
+   "nation": "dwarves",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "evendim",
+    "grey_havens",
+    "north_ered_luin",
+    "tower_hills"
+   ]
+  },
+  {
+   "id": "grey_havens",
+   "name": "Grey Havens",
+   "x": 562,
+   "y": 500,
+   "nation": "elves",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "ered_luin",
+    "forlindon",
+    "harlindon",
+    "tower_hills"
+   ]
+  },
+  {
+   "id": "harlindon",
+   "name": "Harlindon",
+   "x": 494,
+   "y": 547,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "grey_havens",
+    "south_ered_luin"
+   ]
+  },
+  {
+   "id": "tower_hills",
+   "name": "Tower Hills",
+   "x": 616,
+   "y": 500,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "ered_luin",
+    "evendim",
+    "grey_havens",
+    "south_ered_luin",
+    "the_shire"
+   ]
+  },
+  {
+   "id": "south_ered_luin",
+   "name": "South Ered Luin",
+   "x": 648,
+   "y": 557,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "cardolan",
+    "harlindon",
+    "minhiriath",
+    "old_forest",
+    "the_shire",
+    "tower_hills"
+   ]
+  },
+  {
+   "id": "evendim",
+   "name": "Evendim",
+   "x": 654,
+   "y": 381,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "arnor",
+    "buckland",
+    "ered_luin",
+    "north_downs",
+    "north_ered_luin",
+    "the_shire",
+    "tower_hills"
+   ]
+  },
+  {
+   "id": "arnor",
+   "name": "Arnor",
+   "x": 690,
+   "y": 335,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "angmar",
+    "ettenmoors",
+    "evendim",
+    "north_downs"
+   ]
+  },
+  {
+   "id": "the_shire",
+   "name": "The Shire",
+   "x": 668,
+   "y": 475,
+   "nation": "north",
+   "settlement": "city",
+   "fortification": false,
+   "adjacent": [
+    "buckland",
+    "evendim",
+    "old_forest",
+    "south_ered_luin",
+    "tower_hills"
+   ]
+  },
+  {
+   "id": "north_downs",
+   "name": "North Downs",
+   "x": 735,
+   "y": 391,
+   "nation": "north",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "arnor",
+    "bree",
+    "buckland",
+    "ettenmoors",
+    "evendim",
+    "weather_hills"
+   ]
+  },
+  {
+   "id": "bree",
+   "name": "Bree",
+   "x": 763,
+   "y": 425,
+   "nation": "north",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "buckland",
+    "north_downs",
+    "south_downs",
+    "weather_hills"
+   ]
+  },
+  {
+   "id": "buckland",
+   "name": "Buckland",
+   "x": 724,
+   "y": 456,
+   "nation": "north",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "bree",
+    "cardolan",
+    "evendim",
+    "north_downs",
+    "old_forest",
+    "south_downs",
+    "the_shire"
+   ]
+  },
+  {
+   "id": "old_forest",
+   "name": "Old Forest",
+   "x": 736,
+   "y": 523,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "buckland",
+    "cardolan",
+    "south_ered_luin",
+    "the_shire"
+   ]
+  },
+  {
+   "id": "ettenmoors",
+   "name": "Ettenmoors",
+   "x": 810,
+   "y": 367,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "angmar",
+    "arnor",
+    "mount_gram",
+    "north_downs",
+    "trollshaws",
+    "weather_hills"
+   ]
+  },
+  {
+   "id": "weather_hills",
+   "name": "Weather Hills",
+   "x": 823,
+   "y": 424,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "bree",
+    "ettenmoors",
+    "north_downs",
+    "south_downs",
+    "trollshaws"
+   ]
+  },
+  {
+   "id": "south_downs",
+   "name": "South Downs",
+   "x": 820,
+   "y": 511,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "bree",
+    "buckland",
+    "cardolan",
+    "hollin",
+    "north_dunland",
+    "trollshaws",
+    "weather_hills"
+   ]
+  },
+  {
+   "id": "cardolan",
+   "name": "Cardolan",
+   "x": 748,
+   "y": 576,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "buckland",
+    "minhiriath",
+    "north_dunland",
+    "old_forest",
+    "south_downs",
+    "south_ered_luin",
+    "tharbad"
+   ]
+  },
+  {
+   "id": "minhiriath",
+   "name": "Minhiriath",
+   "x": 670,
+   "y": 646,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "cardolan",
+    "enedwaith",
+    "south_ered_luin",
+    "tharbad"
+   ]
+  },
+  {
+   "id": "angmar",
+   "name": "Angmar",
+   "x": 743,
+   "y": 300,
+   "nation": "sauron",
+   "settlement": "city",
+   "fortification": false,
+   "adjacent": [
+    "arnor",
+    "ettenmoors",
+    "mount_gram"
+   ]
+  },
+  {
+   "id": "mount_gram",
+   "name": "Mount Gram",
+   "x": 831,
+   "y": 311,
+   "nation": "sauron",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "angmar",
+    "ettenmoors",
+    "mount_gundabad"
+   ]
+  },
+  {
+   "id": "mount_gundabad",
+   "name": "Mount Gundabad",
+   "x": 893,
+   "y": 322,
+   "nation": "sauron",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "eagles_eyrie",
+    "mount_gram"
+   ]
+  },
+  {
+   "id": "trollshaws",
+   "name": "Trollshaws",
+   "x": 864,
+   "y": 447,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "ettenmoors",
+    "fords_of_bruinen",
+    "hollin",
+    "rivendell",
+    "south_downs",
+    "weather_hills"
+   ]
+  },
+  {
+   "id": "rivendell",
+   "name": "Rivendell",
+   "x": 921,
+   "y": 407,
+   "nation": "elves",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "fords_of_bruinen",
+    "trollshaws"
+   ]
+  },
+  {
+   "id": "fords_of_bruinen",
+   "name": "Fords of Bruinen",
+   "x": 899,
+   "y": 483,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "high_pass",
+    "hollin",
+    "rivendell",
+    "trollshaws"
+   ]
+  },
+  {
+   "id": "high_pass",
+   "name": "High Pass",
+   "x": 932,
+   "y": 458,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "fords_of_bruinen",
+    "goblins_gate"
+   ]
+  },
+  {
+   "id": "hollin",
+   "name": "Hollin",
+   "x": 879,
+   "y": 558,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "fords_of_bruinen",
+    "moria",
+    "north_dunland",
+    "south_downs",
+    "trollshaws"
+   ]
+  },
+  {
+   "id": "moria",
+   "name": "Moria",
+   "x": 945,
+   "y": 530,
+   "nation": "sauron",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "dimrill_dale",
+    "hollin",
+    "north_dunland"
+   ]
+  },
+  {
+   "id": "north_dunland",
+   "name": "North Dunland",
+   "x": 862,
+   "y": 620,
+   "nation": "isengard",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "cardolan",
+    "hollin",
+    "moria",
+    "south_downs",
+    "south_dunland",
+    "tharbad"
+   ]
+  },
+  {
+   "id": "south_dunland",
+   "name": "South Dunland",
+   "x": 851,
+   "y": 675,
+   "nation": "isengard",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "enedwaith",
+    "gap_of_rohan",
+    "north_dunland",
+    "tharbad"
+   ]
+  },
+  {
+   "id": "tharbad",
+   "name": "Tharbad",
+   "x": 778,
+   "y": 659,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "cardolan",
+    "enedwaith",
+    "minhiriath",
+    "north_dunland",
+    "south_dunland"
+   ]
+  },
+  {
+   "id": "enedwaith",
+   "name": "Enedwaith",
+   "x": 732,
+   "y": 746,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "druwaith_iaur",
+    "gap_of_rohan",
+    "minhiriath",
+    "south_dunland",
+    "tharbad"
+   ]
+  },
+  {
+   "id": "gap_of_rohan",
+   "name": "Gap of Rohan",
+   "x": 805,
+   "y": 758,
+   "nation": "isengard",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "druwaith_iaur",
+    "enedwaith",
+    "fords_of_isen",
+    "orthanc",
+    "south_dunland"
+   ]
+  },
+  {
+   "id": "orthanc",
+   "name": "Orthanc",
+   "x": 866,
+   "y": 745,
+   "nation": "isengard",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "fords_of_isen",
+    "gap_of_rohan"
+   ]
+  },
+  {
+   "id": "druwaith_iaur",
+   "name": "Drúwaith Iaur",
+   "x": 750,
+   "y": 827,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "andrast",
+    "enedwaith",
+    "fords_of_isen",
+    "gap_of_rohan"
+   ]
+  },
+  {
+   "id": "andrast",
+   "name": "Andrast",
+   "x": 709,
+   "y": 925,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "anfalas",
+    "druwaith_iaur"
+   ]
+  },
+  {
+   "id": "anfalas",
+   "name": "Anfalas",
+   "x": 831,
+   "y": 915,
+   "nation": "gondor",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "andrast",
+    "dol_amroth",
+    "erech"
+   ]
+  },
+  {
+   "id": "erech",
+   "name": "Erech",
+   "x": 930,
+   "y": 888,
+   "nation": "gondor",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "anfalas",
+    "dol_amroth",
+    "lamedon"
+   ]
+  },
+  {
+   "id": "eagles_eyrie",
+   "name": "Eagles' Eyrie",
+   "x": 986,
+   "y": 381,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "carrock",
+    "mount_gundabad",
+    "old_ford"
+   ]
+  },
+  {
+   "id": "goblins_gate",
+   "name": "Goblin's Gate",
+   "x": 982,
+   "y": 444,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "high_pass",
+    "old_ford"
+   ]
+  },
+  {
+   "id": "old_ford",
+   "name": "Old Ford",
+   "x": 1016,
+   "y": 469,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "carrock",
+    "eagles_eyrie",
+    "gladden_fields",
+    "goblins_gate",
+    "rhosgobel"
+   ]
+  },
+  {
+   "id": "gladden_fields",
+   "name": "Gladden Fields",
+   "x": 1009,
+   "y": 504,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dimrill_dale",
+    "north_anduin_vale",
+    "old_ford",
+    "rhosgobel"
+   ]
+  },
+  {
+   "id": "dimrill_dale",
+   "name": "Dimrill Dale",
+   "x": 1010,
+   "y": 547,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "gladden_fields",
+    "lorien",
+    "moria",
+    "north_anduin_vale",
+    "parth_celebrant",
+    "south_anduin_vale"
+   ]
+  },
+  {
+   "id": "lorien",
+   "name": "Lórien",
+   "x": 985,
+   "y": 595,
+   "nation": "elves",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "dimrill_dale",
+    "parth_celebrant"
+   ]
+  },
+  {
+   "id": "parth_celebrant",
+   "name": "Parth Celebrant",
+   "x": 1008,
+   "y": 654,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dimrill_dale",
+    "eastemnet",
+    "fangorn",
+    "lorien",
+    "south_anduin_vale",
+    "western_brown_lands"
+   ]
+  },
+  {
+   "id": "fangorn",
+   "name": "Fangorn",
+   "x": 957,
+   "y": 688,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "eastemnet",
+    "fords_of_isen",
+    "parth_celebrant",
+    "westemnet"
+   ]
+  },
+  {
+   "id": "carrock",
+   "name": "Carrock",
+   "x": 1047,
+   "y": 405,
+   "nation": "north",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "eagles_eyrie",
+    "northern_mirkwood",
+    "old_ford",
+    "old_forest_road",
+    "rhosgobel",
+    "western_mirkwood"
+   ]
+  },
+  {
+   "id": "rhosgobel",
+   "name": "Rhosgobel",
+   "x": 1065,
+   "y": 481,
+   "nation": "north",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "carrock",
+    "gladden_fields",
+    "narrows_of_the_forest",
+    "north_anduin_vale",
+    "old_ford",
+    "old_forest_road"
+   ]
+  },
+  {
+   "id": "northern_mirkwood",
+   "name": "Northern Mirkwood",
+   "x": 1088,
+   "y": 358,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "carrock",
+    "western_mirkwood",
+    "withered_heath",
+    "woodland_realm"
+   ]
+  },
+  {
+   "id": "western_mirkwood",
+   "name": "Western Mirkwood",
+   "x": 1092,
+   "y": 421,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "carrock",
+    "northern_mirkwood",
+    "old_forest_road",
+    "woodland_realm"
+   ]
+  },
+  {
+   "id": "woodland_realm",
+   "name": "Woodland Realm",
+   "x": 1148,
+   "y": 440,
+   "nation": "elves",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "dale",
+    "northern_mirkwood",
+    "old_forest_road",
+    "western_mirkwood",
+    "withered_heath"
+   ]
+  },
+  {
+   "id": "withered_heath",
+   "name": "Withered Heath",
+   "x": 1150,
+   "y": 358,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dale",
+    "erebor",
+    "northern_mirkwood",
+    "woodland_realm"
+   ]
+  },
+  {
+   "id": "old_forest_road",
+   "name": "Old Forest Road",
+   "x": 1141,
+   "y": 482,
+   "nation": "north",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "carrock",
+    "dale",
+    "eastern_mirkwood",
+    "narrows_of_the_forest",
+    "northern_rhovanion",
+    "rhosgobel",
+    "western_mirkwood",
+    "woodland_realm"
+   ]
+  },
+  {
+   "id": "narrows_of_the_forest",
+   "name": "Narrows of the Forest",
+   "x": 1120,
+   "y": 513,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dol_guldur",
+    "eastern_mirkwood",
+    "north_anduin_vale",
+    "old_forest_road",
+    "rhosgobel"
+   ]
+  },
+  {
+   "id": "eastern_mirkwood",
+   "name": "Eastern Mirkwood",
+   "x": 1163,
+   "y": 531,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dol_guldur",
+    "narrows_of_the_forest",
+    "northern_rhovanion",
+    "old_forest_road",
+    "southern_mirkwood"
+   ]
+  },
+  {
+   "id": "north_anduin_vale",
+   "name": "North Anduin Vale",
+   "x": 1071,
+   "y": 540,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dimrill_dale",
+    "dol_guldur",
+    "gladden_fields",
+    "narrows_of_the_forest",
+    "rhosgobel",
+    "south_anduin_vale"
+   ]
+  },
+  {
+   "id": "south_anduin_vale",
+   "name": "South Anduin Vale",
+   "x": 1053,
+   "y": 597,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dimrill_dale",
+    "dol_guldur",
+    "north_anduin_vale",
+    "parth_celebrant",
+    "western_brown_lands"
+   ]
+  },
+  {
+   "id": "dol_guldur",
+   "name": "Dol Guldur",
+   "x": 1109,
+   "y": 605,
+   "nation": "sauron",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "eastern_brown_lands",
+    "eastern_mirkwood",
+    "narrows_of_the_forest",
+    "north_anduin_vale",
+    "south_anduin_vale",
+    "southern_mirkwood",
+    "western_brown_lands"
+   ]
+  },
+  {
+   "id": "southern_mirkwood",
+   "name": "Southern Mirkwood",
+   "x": 1167,
+   "y": 597,
+   "nation": "sauron",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dol_guldur",
+    "eastern_brown_lands",
+    "eastern_mirkwood",
+    "northern_rhovanion",
+    "southern_rhovanion"
+   ]
+  },
+  {
+   "id": "erebor",
+   "name": "Erebor",
+   "x": 1223,
+   "y": 365,
+   "nation": "dwarves",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "dale",
+    "iron_hills",
+    "withered_heath"
+   ]
+  },
+  {
+   "id": "iron_hills",
+   "name": "Iron Hills",
+   "x": 1301,
+   "y": 365,
+   "nation": "dwarves",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "dale",
+    "east_rhun",
+    "erebor",
+    "vale_of_the_carnen"
+   ]
+  },
+  {
+   "id": "dale",
+   "name": "Dale",
+   "x": 1222,
+   "y": 455,
+   "nation": "north",
+   "settlement": "city",
+   "fortification": false,
+   "adjacent": [
+    "erebor",
+    "iron_hills",
+    "northern_rhovanion",
+    "old_forest_road",
+    "vale_of_the_carnen",
+    "withered_heath",
+    "woodland_realm"
+   ]
+  },
+  {
+   "id": "vale_of_the_carnen",
+   "name": "Vale of the Carnen",
+   "x": 1285,
+   "y": 481,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dale",
+    "east_rhun",
+    "iron_hills",
+    "north_rhun",
+    "northern_rhovanion",
+    "vale_of_the_celduin"
+   ]
+  },
+  {
+   "id": "vale_of_the_celduin",
+   "name": "Vale of the Celduin",
+   "x": 1282,
+   "y": 533,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "north_rhun",
+    "northern_dorwinion",
+    "northern_rhovanion",
+    "southern_rhovanion",
+    "vale_of_the_carnen"
+   ]
+  },
+  {
+   "id": "northern_rhovanion",
+   "name": "Northern Rhovanion",
+   "x": 1211,
+   "y": 526,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dale",
+    "eastern_mirkwood",
+    "old_forest_road",
+    "southern_mirkwood",
+    "southern_rhovanion",
+    "vale_of_the_carnen",
+    "vale_of_the_celduin"
+   ]
+  },
+  {
+   "id": "southern_rhovanion",
+   "name": "Southern Rhovanion",
+   "x": 1239,
+   "y": 597,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "eastern_brown_lands",
+    "noman_lands",
+    "northern_dorwinion",
+    "northern_rhovanion",
+    "southern_dorwinion",
+    "southern_mirkwood",
+    "vale_of_the_celduin"
+   ]
+  },
+  {
+   "id": "northern_dorwinion",
+   "name": "Northern Dorwinion",
+   "x": 1314,
+   "y": 581,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "north_rhun",
+    "southern_dorwinion",
+    "southern_rhovanion",
+    "vale_of_the_celduin"
+   ]
+  },
+  {
+   "id": "southern_dorwinion",
+   "name": "Southern Dorwinion",
+   "x": 1311,
+   "y": 658,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "ash_mountains",
+    "noman_lands",
+    "northern_dorwinion",
+    "south_rhun",
+    "southern_rhovanion"
+   ]
+  },
+  {
+   "id": "north_rhun",
+   "name": "North Rhûn",
+   "x": 1364,
+   "y": 520,
+   "nation": "southrons",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "east_rhun",
+    "northern_dorwinion",
+    "vale_of_the_carnen",
+    "vale_of_the_celduin"
+   ]
+  },
+  {
+   "id": "east_rhun",
+   "name": "East Rhûn",
+   "x": 1444,
+   "y": 503,
+   "nation": "southrons",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "iron_hills",
+    "north_rhun",
+    "south_rhun",
+    "vale_of_the_carnen"
+   ]
+  },
+  {
+   "id": "south_rhun",
+   "name": "South Rhûn",
+   "x": 1410,
+   "y": 703,
+   "nation": "southrons",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "ash_mountains",
+    "east_rhun",
+    "southern_dorwinion"
+   ]
+  },
+  {
+   "id": "western_brown_lands",
+   "name": "Western Brown Lands",
+   "x": 1112,
+   "y": 670,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dol_guldur",
+    "eastemnet",
+    "eastern_brown_lands",
+    "parth_celebrant",
+    "south_anduin_vale",
+    "western_emyn_muil"
+   ]
+  },
+  {
+   "id": "eastern_brown_lands",
+   "name": "Eastern Brown Lands",
+   "x": 1186,
+   "y": 664,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dol_guldur",
+    "eastern_emyn_muil",
+    "noman_lands",
+    "southern_mirkwood",
+    "southern_rhovanion",
+    "western_brown_lands",
+    "western_emyn_muil"
+   ]
+  },
+  {
+   "id": "noman_lands",
+   "name": "Noman-Lands",
+   "x": 1254,
+   "y": 675,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "ash_mountains",
+    "dagorlad",
+    "eastern_brown_lands",
+    "eastern_emyn_muil",
+    "southern_dorwinion",
+    "southern_rhovanion"
+   ]
+  },
+  {
+   "id": "western_emyn_muil",
+   "name": "Western Emyn Muil",
+   "x": 1122,
+   "y": 739,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dead_marshes",
+    "druadan_forest",
+    "eastemnet",
+    "eastern_brown_lands",
+    "eastern_emyn_muil",
+    "western_brown_lands"
+   ]
+  },
+  {
+   "id": "eastern_emyn_muil",
+   "name": "Eastern Emyn Muil",
+   "x": 1202,
+   "y": 720,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dagorlad",
+    "dead_marshes",
+    "eastern_brown_lands",
+    "noman_lands",
+    "north_ithilien",
+    "western_emyn_muil"
+   ]
+  },
+  {
+   "id": "dagorlad",
+   "name": "Dagorlad",
+   "x": 1276,
+   "y": 749,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "ash_mountains",
+    "eastern_emyn_muil",
+    "morannon",
+    "noman_lands",
+    "north_ithilien"
+   ]
+  },
+  {
+   "id": "ash_mountains",
+   "name": "Ash Mountains",
+   "x": 1343,
+   "y": 745,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dagorlad",
+    "noman_lands",
+    "south_rhun",
+    "southern_dorwinion"
+   ]
+  },
+  {
+   "id": "dead_marshes",
+   "name": "Dead Marshes",
+   "x": 1158,
+   "y": 791,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "druadan_forest",
+    "eastern_emyn_muil",
+    "north_ithilien",
+    "osgiliath",
+    "western_emyn_muil"
+   ]
+  },
+  {
+   "id": "eastemnet",
+   "name": "Eastemnet",
+   "x": 1045,
+   "y": 724,
+   "nation": "rohan",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "druadan_forest",
+    "fangorn",
+    "folde",
+    "parth_celebrant",
+    "westemnet",
+    "western_brown_lands",
+    "western_emyn_muil"
+   ]
+  },
+  {
+   "id": "westemnet",
+   "name": "Westemnet",
+   "x": 994,
+   "y": 775,
+   "nation": "rohan",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "eastemnet",
+    "edoras",
+    "fangorn",
+    "folde",
+    "fords_of_isen",
+    "helms_deep"
+   ]
+  },
+  {
+   "id": "fords_of_isen",
+   "name": "Fords of Isen",
+   "x": 925,
+   "y": 782,
+   "nation": "rohan",
+   "settlement": null,
+   "fortification": true,
+   "adjacent": [
+    "druwaith_iaur",
+    "fangorn",
+    "gap_of_rohan",
+    "helms_deep",
+    "orthanc",
+    "westemnet"
+   ]
+  },
+  {
+   "id": "helms_deep",
+   "name": "Helm's Deep",
+   "x": 913,
+   "y": 830,
+   "nation": "rohan",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "fords_of_isen",
+    "westemnet"
+   ]
+  },
+  {
+   "id": "edoras",
+   "name": "Edoras",
+   "x": 1013,
+   "y": 830,
+   "nation": "rohan",
+   "settlement": "city",
+   "fortification": false,
+   "adjacent": [
+    "folde",
+    "westemnet"
+   ]
+  },
+  {
+   "id": "folde",
+   "name": "Folde",
+   "x": 1052,
+   "y": 805,
+   "nation": "rohan",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "druadan_forest",
+    "eastemnet",
+    "edoras",
+    "westemnet"
+   ]
+  },
+  {
+   "id": "druadan_forest",
+   "name": "Drúadan Forest",
+   "x": 1101,
+   "y": 818,
+   "nation": "gondor",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dead_marshes",
+    "eastemnet",
+    "folde",
+    "minas_tirith",
+    "osgiliath",
+    "western_emyn_muil"
+   ]
+  },
+  {
+   "id": "minas_tirith",
+   "name": "Minas Tirith",
+   "x": 1121,
+   "y": 895,
+   "nation": "gondor",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "druadan_forest",
+    "lossarnach",
+    "osgiliath"
+   ]
+  },
+  {
+   "id": "osgiliath",
+   "name": "Osgiliath",
+   "x": 1168,
+   "y": 896,
+   "nation": null,
+   "settlement": null,
+   "fortification": true,
+   "adjacent": [
+    "dead_marshes",
+    "druadan_forest",
+    "lossarnach",
+    "minas_tirith",
+    "north_ithilien",
+    "pelargir",
+    "south_ithilien",
+    "west_harondor"
+   ]
+  },
+  {
+   "id": "lossarnach",
+   "name": "Lossarnach",
+   "x": 1085,
+   "y": 935,
+   "nation": "gondor",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "minas_tirith",
+    "osgiliath",
+    "pelargir"
+   ]
+  },
+  {
+   "id": "lamedon",
+   "name": "Lamedon",
+   "x": 1018,
+   "y": 910,
+   "nation": "gondor",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "dol_amroth",
+    "erech",
+    "pelargir"
+   ]
+  },
+  {
+   "id": "dol_amroth",
+   "name": "Dol Amroth",
+   "x": 965,
+   "y": 965,
+   "nation": "gondor",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "anfalas",
+    "erech",
+    "lamedon"
+   ]
+  },
+  {
+   "id": "pelargir",
+   "name": "Pelargir",
+   "x": 1060,
+   "y": 1000,
+   "nation": "gondor",
+   "settlement": "city",
+   "fortification": false,
+   "adjacent": [
+    "lamedon",
+    "lossarnach",
+    "osgiliath",
+    "west_harondor"
+   ]
+  },
+  {
+   "id": "north_ithilien",
+   "name": "North Ithilien",
+   "x": 1204,
+   "y": 832,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "dagorlad",
+    "dead_marshes",
+    "eastern_emyn_muil",
+    "minas_morgul",
+    "osgiliath",
+    "south_ithilien"
+   ]
+  },
+  {
+   "id": "south_ithilien",
+   "name": "South Ithilien",
+   "x": 1204,
+   "y": 950,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "east_harondor",
+    "minas_morgul",
+    "north_ithilien",
+    "osgiliath",
+    "west_harondor"
+   ]
+  },
+  {
+   "id": "west_harondor",
+   "name": "West Harondor",
+   "x": 1111,
+   "y": 1060,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "east_harondor",
+    "near_harad",
+    "osgiliath",
+    "pelargir",
+    "south_ithilien",
+    "umbar"
+   ]
+  },
+  {
+   "id": "east_harondor",
+   "name": "East Harondor",
+   "x": 1196,
+   "y": 1042,
+   "nation": null,
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "near_harad",
+    "south_ithilien",
+    "west_harondor"
+   ]
+  },
+  {
+   "id": "umbar",
+   "name": "Umbar",
+   "x": 1010,
+   "y": 1130,
+   "nation": "southrons",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "near_harad",
+    "west_harondor"
+   ]
+  },
+  {
+   "id": "near_harad",
+   "name": "Near Harad",
+   "x": 1163,
+   "y": 1130,
+   "nation": "southrons",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "east_harondor",
+    "far_harad",
+    "khand",
+    "umbar",
+    "west_harondor"
+   ]
+  },
+  {
+   "id": "far_harad",
+   "name": "Far Harad",
+   "x": 1311,
+   "y": 1085,
+   "nation": "southrons",
+   "settlement": "city",
+   "fortification": false,
+   "adjacent": [
+    "khand",
+    "near_harad"
+   ]
+  },
+  {
+   "id": "khand",
+   "name": "Khand",
+   "x": 1317,
+   "y": 1038,
+   "nation": "southrons",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "far_harad",
+    "near_harad"
+   ]
+  },
+  {
+   "id": "morannon",
+   "name": "Morannon",
+   "x": 1273,
+   "y": 825,
+   "nation": "sauron",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "dagorlad",
+    "gorgoroth"
+   ]
+  },
+  {
+   "id": "barad_dur",
+   "name": "Barad-Dûr",
+   "x": 1376,
+   "y": 822,
+   "nation": "sauron",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "gorgoroth"
+   ]
+  },
+  {
+   "id": "minas_morgul",
+   "name": "Minas Morgul",
+   "x": 1262,
+   "y": 897,
+   "nation": "sauron",
+   "settlement": "stronghold",
+   "fortification": false,
+   "adjacent": [
+    "gorgoroth",
+    "north_ithilien",
+    "south_ithilien"
+   ]
+  },
+  {
+   "id": "gorgoroth",
+   "name": "Gorgoroth",
+   "x": 1323,
+   "y": 940,
+   "nation": "sauron",
+   "settlement": null,
+   "fortification": false,
+   "adjacent": [
+    "barad_dur",
+    "minas_morgul",
+    "morannon",
+    "nurn"
+   ]
+  },
+  {
+   "id": "nurn",
+   "name": "Nurn",
+   "x": 1310,
+   "y": 990,
+   "nation": "sauron",
+   "settlement": "town",
+   "fortification": false,
+   "adjacent": [
+    "gorgoroth"
+   ]
+  }
+ ],
+ "blocked": [
+  {
+   "a": "forlindon",
+   "b": "north_ered_luin",
+   "hidden": false
+  },
+  {
+   "a": "forlindon",
+   "b": "ered_luin",
+   "hidden": false
+  },
+  {
+   "a": "harlindon",
+   "b": "tower_hills",
+   "hidden": false
+  },
+  {
+   "a": "mount_gundabad",
+   "b": "ettenmoors",
+   "hidden": false
+  },
+  {
+   "a": "mount_gundabad",
+   "b": "trollshaws",
+   "hidden": false
+  },
+  {
+   "a": "mount_gundabad",
+   "b": "rivendell",
+   "hidden": false
+  },
+  {
+   "a": "mount_gundabad",
+   "b": "carrock",
+   "hidden": false
+  },
+  {
+   "a": "mount_gundabad",
+   "b": "northern_mirkwood",
+   "hidden": true
+  },
+  {
+   "a": "mount_gundabad",
+   "b": "withered_heath",
+   "hidden": true
+  },
+  {
+   "a": "mount_gundabad",
+   "b": "erebor",
+   "hidden": true
+  },
+  {
+   "a": "mount_gundabad",
+   "b": "iron_hills",
+   "hidden": true
+  },
+  {
+   "a": "rivendell",
+   "b": "high_pass",
+   "hidden": false
+  },
+  {
+   "a": "rivendell",
+   "b": "goblins_gate",
+   "hidden": false
+  },
+  {
+   "a": "rivendell",
+   "b": "old_ford",
+   "hidden": false
+  },
+  {
+   "a": "rivendell",
+   "b": "eagles_eyrie",
+   "hidden": false
+  },
+  {
+   "a": "moria",
+   "b": "fords_of_bruinen",
+   "hidden": false
+  },
+  {
+   "a": "moria",
+   "b": "high_pass",
+   "hidden": false
+  },
+  {
+   "a": "moria",
+   "b": "goblins_gate",
+   "hidden": false
+  },
+  {
+   "a": "moria",
+   "b": "old_ford",
+   "hidden": false
+  },
+  {
+   "a": "moria",
+   "b": "gladden_fields",
+   "hidden": false
+  },
+  {
+   "a": "moria",
+   "b": "lorien",
+   "hidden": false
+  },
+  {
+   "a": "north_dunland",
+   "b": "lorien",
+   "hidden": false
+  },
+  {
+   "a": "north_dunland",
+   "b": "parth_celebrant",
+   "hidden": false
+  },
+  {
+   "a": "north_dunland",
+   "b": "fangorn",
+   "hidden": false
+  },
+  {
+   "a": "south_dunland",
+   "b": "fangorn",
+   "hidden": false
+  },
+  {
+   "a": "south_dunland",
+   "b": "orthanc",
+   "hidden": false
+  },
+  {
+   "a": "orthanc",
+   "b": "fangorn",
+   "hidden": false
+  },
+  {
+   "a": "druwaith_iaur",
+   "b": "anfalas",
+   "hidden": false
+  },
+  {
+   "a": "fords_of_isen",
+   "b": "anfalas",
+   "hidden": false
+  },
+  {
+   "a": "helms_deep",
+   "b": "anfalas",
+   "hidden": false
+  },
+  {
+   "a": "helms_deep",
+   "b": "erech",
+   "hidden": false
+  },
+  {
+   "a": "westemnet",
+   "b": "erech",
+   "hidden": false
+  },
+  {
+   "a": "edoras",
+   "b": "erech",
+   "hidden": false
+  },
+  {
+   "a": "edoras",
+   "b": "lamedon",
+   "hidden": false
+  },
+  {
+   "a": "folde",
+   "b": "lamedon",
+   "hidden": false
+  },
+  {
+   "a": "druadan_forest",
+   "b": "lamedon",
+   "hidden": false
+  },
+  {
+   "a": "minas_tirith",
+   "b": "lamedon",
+   "hidden": false
+  },
+  {
+   "a": "lossarnach",
+   "b": "lamedon",
+   "hidden": false
+  },
+  {
+   "a": "morannon",
+   "b": "north_ithilien",
+   "hidden": false
+  },
+  {
+   "a": "morannon",
+   "b": "ash_mountains",
+   "hidden": false
+  },
+  {
+   "a": "morannon",
+   "b": "minas_morgul",
+   "hidden": false
+  },
+  {
+   "a": "morannon",
+   "b": "barad_dur",
+   "hidden": false
+  },
+  {
+   "a": "barad_dur",
+   "b": "ash_mountains",
+   "hidden": false
+  },
+  {
+   "a": "barad_dur",
+   "b": "south_rhun",
+   "hidden": false
+  },
+  {
+   "a": "gorgoroth",
+   "b": "south_rhun",
+   "hidden": false
+  },
+  {
+   "a": "gorgoroth",
+   "b": "south_ithilien",
+   "hidden": false
+  },
+  {
+   "a": "gorgoroth",
+   "b": "khand",
+   "hidden": false
+  },
+  {
+   "a": "nurn",
+   "b": "south_ithilien",
+   "hidden": false
+  },
+  {
+   "a": "nurn",
+   "b": "east_harondor",
+   "hidden": false
+  },
+  {
+   "a": "nurn",
+   "b": "khand",
+   "hidden": false
+  },
+  {
+   "a": "east_harondor",
+   "b": "khand",
+   "hidden": false
+  }
+ ]
+}

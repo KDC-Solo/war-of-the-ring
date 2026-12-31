@@ -1,0 +1,129 @@
+{
+ "source": "read from the game's tiles",
+ "standard": [
+  {
+   "value": 1,
+   "reveal": false,
+   "stop": false
+  },
+  {
+   "value": 1,
+   "reveal": false,
+   "stop": false
+  },
+  {
+   "value": 2,
+   "reveal": false,
+   "stop": false
+  },
+  {
+   "value": 2,
+   "reveal": false,
+   "stop": false
+  },
+  {
+   "value": 3,
+   "reveal": false,
+   "stop": false
+  },
+  {
+   "value": 3,
+   "reveal": false,
+   "stop": false
+  },
+  {
+   "value": 3,
+   "reveal": false,
+   "stop": false
+  },
+  {
+   "value": 0,
+   "reveal": true,
+   "stop": false
+  },
+  {
+   "value": 0,
+   "reveal": true,
+   "stop": false
+  },
+  {
+   "value": 1,
+   "reveal": true,
+   "stop": false
+  },
+  {
+   "value": 1,
+   "reveal": true,
+   "stop": false
+  },
+  {
+   "value": 2,
+   "reveal": true,
+   "stop": false
+  },
+  {
+   "value": "eye",
+   "reveal": true,
+   "stop": false
+  },
+  {
+   "value": "eye",
+   "reveal": true,
+   "stop": false
+  },
+  {
+   "value": "eye",
+   "reveal": true,
+   "stop": false
+  },
+  {
+   "value": "eye",
+   "reveal": true,
+   "stop": false
+  }
+ ],
+ "fellowship": [
+  {
+   "value": 0,
+   "reveal": false,
+   "stop": false
+  },
+  {
+   "value": 0,
+   "reveal": false,
+   "stop": false
+  },
+  {
+   "value": -1,
+   "reveal": false,
+   "stop": false
+  },
+  {
+   "value": -2,
+   "reveal": false,
+   "stop": false
+  }
+ ],
+ "shadow": [
+  {
+   "value": 1,
+   "reveal": true,
+   "stop": true
+  },
+  {
+   "value": 3,
+   "reveal": false,
+   "stop": true
+  },
+  {
+   "value": "eye",
+   "reveal": true,
+   "stop": true
+  },
+  {
+   "value": "die",
+   "reveal": false,
+   "stop": true
+  }
+ ]
+}

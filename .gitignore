@@ -1,0 +1,14 @@
+# Local only: the publisher's rulebook, photos of the game, and anything made from them
+docs/
+*.pdf
+
+node_modules/
+dist/
+.vite/
+coverage/
+test-results/
+playwright-report/
+.env
+.env.*
+.DS_Store
+*.log

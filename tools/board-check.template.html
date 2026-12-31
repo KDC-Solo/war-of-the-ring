@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Board check</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:#17212B;color:#F1F3EE;font:17px/1.4 system-ui,sans-serif}
+#map{touch-action:none;cursor:grab;flex:1;min-height:0;width:100%;display:block;background:#0f161d}
+#panel{padding:12px 16px 14px;display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto}
+h1{font-size:23px;margin:0;display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#count{font-size:15px;font-weight:400;color:#C9D3D6;white-space:nowrap}
+p{margin:0}#tip{font-size:15px;color:#C9D3D6}
+b.o{color:#7FE08A}b.b{color:#FF8A70}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+button{font:600 17px system-ui,sans-serif;border:0;border-radius:10px;padding:12px 16px;min-height:48px;background:#33424F;color:#F1F3EE;cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid #E3B24A;outline-offset:2px}
+#ok{background:#7FE08A;color:#10210f;flex:1}
+#bad{background:#FF8A70;color:#2b0d05;flex:1}
+textarea{width:100%;font:16px system-ui,sans-serif;border-radius:8px;border:1px solid #5b6b78;padding:8px;background:#F1F3EE;color:#17212B}
+[hidden]{display:none!important}
+.hit{cursor:pointer}
+@media(min-width:900px){body{flex-direction:row}#map{height:100%}#panel{width:380px;max-height:none;padding:24px}}
+</style></head><body>
+<svg id="map" role="img" aria-label="Board with the current region's connections drawn on it"><!--TILES--><g id="g"></g></svg>
+<div id="panel">
+<h1><span id="name"></span><span id="count"></span></h1>
+<p id="tip">Pinch or scroll to zoom, drag to move.</p>
+<p><b class="o">Green: can move to</b> <span id="open"></span></p>
+<p id="bl"><b class="b">Red: mountains block</b> <span id="blocked"></span></p>
+<div class="btns"><button id="ok">Matches</button><button id="bad">Something's wrong</button></div>
+<div id="note" hidden><label for="t">What's wrong? For example: "also touches Bree"</label><textarea id="t" rows="2"></textarea><div class="btns"><button id="save">Save and go on</button></div></div>
+<div class="btns"><button id="prev">Back</button><button id="next">Skip</button><button id="res">Results</button></div>
+<div id="out" hidden><p id="msg"></p><textarea id="txt" rows="6" readonly aria-label="Results to copy"></textarea><div class="btns"><button id="copy">Copy results</button></div></div>
+</div>
+<script>
+const D=/*DATA*/,R=D.regions,M=Object.fromEntries(R.map(r=>[r.id,r])),$=i=>document.getElementById(i);
+let S={};try{S=JSON.parse(localStorage.getItem('wotr-check')||'{}')}catch(e){}
+let i=Math.max(0,R.findIndex(r=>!(r.id in S)));
+const store=()=>{try{localStorage.setItem('wotr-check',JSON.stringify(S))}catch(e){}};
+const blockedOf=r=>D.blocked.filter(b=>b.a===r.id||b.b===r.id).map(b=>({r:M[b.a===r.id?b.b:b.a],h:b.hidden}));
+function results(){const bad=R.filter(r=>S[r.id]&&S[r.id]!=='ok'),n=Object.keys(S).length;
+ $('msg').textContent=n+' of '+R.length+' checked, '+bad.length+' to fix.';
+ $('txt').value='Board check: '+n+'/'+R.length+' checked\n'+(bad.length?bad.map(r=>r.name+': '+S[r.id]).join('\n'):'No problems found')+(n<R.length?'\nNot checked: '+R.filter(r=>!(r.id in S)).map(r=>r.name).join(', '):'')}
+let V=[0,0,1,1];const view=()=>$('map').setAttribute('viewBox',V.join(' '));
+function draw(){const r=R[i],B=blockedOf(r),N=r.adjacent.map(a=>M[a]),pts=[r,...N,...B.map(b=>b.r)],p=170;
+ const box=$('map').getBoundingClientRect(),ar=(box.width/box.height)||1.4;
+ let x0=Math.min(...pts.map(q=>q.x))-p,x1=Math.max(...pts.map(q=>q.x))+p,y0=Math.min(...pts.map(q=>q.y))-p,y1=Math.max(...pts.map(q=>q.y))+p,w=x1-x0,h=y1-y0;
+ if(w/h<ar){x0-=(h*ar-w)/2;w=h*ar}else{y0-=(w/ar-h)/2;h=w/ar}
+ V=[x0,y0,w,h];view();const u=w/Math.max(box.width,1);
+ const line=(q,c,d)=>`<line x1="${r.x}" y1="${r.y}" x2="${q.x}" y2="${q.y}" stroke="#0009" stroke-width="${9*u}"/><line x1="${r.x}" y1="${r.y}" x2="${q.x}" y2="${q.y}" stroke="${c}" stroke-width="${5*u}" ${d?`stroke-dasharray="${9*u} ${8*u}"`:''}/>`;
+ const dot=(q,c,s)=>`<circle cx="${q.x}" cy="${q.y}" r="${s*u}" fill="${c}" stroke="#111" stroke-width="${2*u}"/>`;
+ $('g').innerHTML=B.map(b=>line(b.r,'#FF5A36',1)).join('')+N.map(q=>line(q,'#4BE05C')).join('')+B.map(b=>dot(b.r,'#FF5A36',8)).join('')+N.map(q=>dot(q,'#4BE05C',9)).join('')+dot(r,'#FFD84A',13);
+ $('name').textContent=r.name;$('count').textContent=(i+1)+' of '+R.length+(S[r.id]?(S[r.id]==='ok'?' (matches)':' (noted)'):'');
+ $('open').textContent=N.map(q=>q.name).join(', ');$('bl').hidden=!B.length;$('blocked').textContent=B.map(b=>b.r.name+(b.h?' (hidden under a track, my guess)':'')).join(', ');
+ $('note').hidden=true;$('t').value=S[r.id]&&S[r.id]!=='ok'?S[r.id]:'';results()}
+function go(k){i=(i+k+R.length)%R.length;draw()}
+function done(v){S[R[i].id]=v;store();if(Object.keys(S).length===R.length)$('out').hidden=false;if(i<R.length-1)i++;draw()}
+$('ok').onclick=()=>done('ok');$('bad').onclick=()=>{$('note').hidden=false;$('t').focus()};$('save').onclick=()=>done($('t').value.trim()||'wrong');
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);$('res').onclick=()=>{$('out').hidden=!$('out').hidden;results()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('txt').value);$('copy').textContent='Copied'}catch(e){$('txt').select()}setTimeout(()=>$('copy').textContent='Copy results',1500)};
+// drag to move, pinch or scroll to zoom
+const F=new Map();let last=null;
+function zoom(cx,cy,f){const b=$('map').getBoundingClientRect(),w=Math.min(7000,Math.max(500,V[2]*f));f=w/V[2];const px=V[0]+(cx-b.left)/b.width*V[2],py=V[1]+(cy-b.top)/b.height*V[3];V=[px-(px-V[0])*f,py-(py-V[1])*f,V[2]*f,V[3]*f];view()}
+const mid=()=>{const a=[...F.values()];return a.length>1?{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)}:{x:a[0].x,y:a[0].y,d:0}};
+$('map').onpointerdown=e=>{$('map').setPointerCapture(e.pointerId);F.set(e.pointerId,{x:e.clientX,y:e.clientY});last=mid()};
+$('map').onpointermove=e=>{if(!F.has(e.pointerId))return;F.set(e.pointerId,{x:e.clientX,y:e.clientY});const m=mid(),b=$('map').getBoundingClientRect();V[0]-=(m.x-last.x)/b.width*V[2];V[1]-=(m.y-last.y)/b.height*V[3];if(m.d&&last.d)zoom(m.x,m.y,last.d/m.d);last=m;view()};
+$('map').onpointerup=$('map').onpointercancel=e=>{F.delete(e.pointerId);last=F.size?mid():null};
+$('map').addEventListener('wheel',e=>{e.preventDefault();zoom(e.clientX,e.clientY,e.deltaY>0?1.15:.87)},{passive:false});
+addEventListener('resize',draw);draw();
+</script></body></html>
