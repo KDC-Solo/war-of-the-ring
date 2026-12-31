@@ -46,8 +46,9 @@ export function march(g: Game, side: Side, moves: readonly March[]): void {
   for (const m of moves) { settle(g, m.from); trim(g, side, m.to, 10); arrive(g, side, m.to); }
 }
 
-/** Why this part of an army cannot leave for a place further on, or null. `path`: the regions it passes, the goal last. */
-export function groupProblem(g: Game, side: Side, from: number, army: Stack, path: readonly number[]): string | null {
+/** Why this part of an army cannot leave for a place further on, or null. `path`: the regions it passes, the goal last.
+ *  `battle`: it does not walk in, it fights its way in. */
+export function groupProblem(g: Game, side: Side, from: number, army: Stack, path: readonly number[], battle = false): string | null {
   const all = armyAt(g, side, from), to = path[path.length - 1]!;
   let left = 0, leaders = 0;
   if (stackUnits(army) === 0) return 'An army needs at least one unit.';
@@ -59,7 +60,7 @@ export function groupProblem(g: Game, side: Side, from: number, army: Stack, pat
   }
   for (const i of army.chars) { if (!all.chars.includes(i)) return 'That character is not there.'; if (CHARACTERS[i]!.level === 0) return `${CHARACTERS[i]!.name} cannot move.`; }
   if (side === FP && left === 0 && leaders > 0) return 'Leaders cannot stay behind without units.';
-  return unitsAt(g, side, to) + stackUnits(army) > 10 ? 'A region holds ten units at most.' : null;
+  return !battle && unitsAt(g, side, to) + stackUnits(army) > 10 ? 'A region holds ten units at most.' : null;
 }
 
 // Armies can be split in thousands of ways. These lists hold the splits worth a thought: the whole

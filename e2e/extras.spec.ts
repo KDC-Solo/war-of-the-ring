@@ -18,7 +18,7 @@ async function play(page: Page, stop: () => Promise<boolean>, most = 40) {
   for (let i = 0; i < most && !(await stop()); i++) {
     const at = await id(page);
     if (at === 'roll') await page.getByRole('button', { name: 'Roll for me' }).click();
-    else if (at === 'shadow-move') await page.locator('.panel-foot .primary').click();
+    else if (at === 'rival-move') await page.locator('.panel-foot .primary').click();
     else if (at === 'your-turn') {
       if (!(await page.locator('.kinds button').count())) await page.locator('.dice-row-pick button').first().click();
       await page.getByRole('button', { name: 'Set the die aside' }).click();
@@ -30,12 +30,12 @@ async function play(page: Page, stop: () => Promise<boolean>, most = 40) {
   }
   expect(await stop()).toBe(true);
 }
-const shadowMoved = (page: Page) => async () => (await id(page)) === 'shadow-move';
+const shadowMoved = (page: Page) => async () => (await id(page)) === 'rival-move';
 const open = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
 
 test('the history lists every action, and a tap shows its details and its place on the map', async ({ page }) => {
   let n = 0;
-  await play(page, async () => (await id(page)) === 'shadow-move' && ++n > 3);
+  await play(page, async () => (await id(page)) === 'rival-move' && ++n > 3);
   await open(page, 'History');
   const list = page.getByTestId('history');
   await expect(list.getByRole('heading', { name: 'Turn 1' })).toBeVisible();

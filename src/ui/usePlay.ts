@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import type { Skill } from '../engine/game/bot';
+import type { Side } from '../engine/game/board';
 import { Table, loadGame, saveGame } from '../engine/game/table';
 
 const store = () => { try { return globalThis.localStorage; } catch { return undefined; } };
@@ -16,11 +17,11 @@ export function usePlay() {
     saveGame(t, store());
     setBeat((b) => b + 1);
   }, []);
-  const start = useCallback((skill: Skill) => { const t = Table.start(Math.floor(Math.random() * 2 ** 31), skill); saveGame(t, store()); setTable(t); setBeat(0); }, []);
+  const start = useCallback((skill: Skill, me: Side) => { const t = Table.start(Math.floor(Math.random() * 2 ** 31), skill, me); saveGame(t, store()); setTable(t); setBeat(0); }, []);
   const end = useCallback(() => { saveGame(null, store()); setTable(null); setTrouble(null); }, []);
   /** Play on with another game: a saved one or one from a file. */
   const adopt = useCallback((t: Table) => { saveGame(t, store()); setTable(t); setTrouble(null); setBeat((b) => b + 1); }, []);
-  const answer = useCallback((a: unknown, card?: number) => { if (table) act(table, () => table.answer(a, card)); }, [table, act]);
+  const answer = useCallback((a: unknown, card?: number | number[]) => { if (table) act(table, () => table.answer(a, card)); }, [table, act]);
   const roll = useCallback(() => { if (table) act(table, () => table.rollForMe()); }, [table, act]);
   const undo = useCallback(() => { if (table) act(table, () => table.undo()); }, [table, act]);
   return { table, beat, trouble, start, end, adopt, answer, roll, undo };

@@ -46,15 +46,15 @@ export const PoliticsPicture = () => (
   </span>
 );
 
-export const DeckPicture = () => (
+export const DeckPicture = ({ side }: { side: 'free' | 'shadow' }) => (
   <span className="pic decks" role="img" aria-label="Your two decks: Character and Strategy">
-    {['Character', 'Strategy'].map((d) => <span key={d} className="deck free"><b>{d}</b>Free Peoples</span>)}
+    {['Character', 'Strategy'].map((d) => <span key={d} className={`deck ${side}`}><b>{d}</b>{side === 'free' ? 'Free Peoples' : 'Shadow'}</span>)}
   </span>
 );
 
-export const DicePicture = () => (
+export const DicePicture = ({ side }: { side: 'free' | 'shadow' }) => (
   <span className="pic dice">
-    {([['free', 4, 'blue Action dice for you'], ['combat', 5, 'Combat dice']] as const).map(([c, n, t]) => (
+    {([side === 'free' ? ['free', 4, 'blue Action dice for you'] : ['shadow', 7, 'red Action dice for you'], ['combat', 5, 'Combat dice']] as [string, number, string][]).map(([c, n, t]) => (
       <span key={c} className="dice-row">
         <span className="dice-pics" aria-hidden>{Array.from({ length: n }, (_, i) => <i key={i} className={`die ${c}`} />)}</span>
         <span><b>{n}</b> {t}</span>

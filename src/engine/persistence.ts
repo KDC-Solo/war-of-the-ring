@@ -12,7 +12,7 @@ const isFigures = (x: unknown): x is Figures => isObj(x) && count(x.regular) && 
 
 /** A save from another version, or a damaged one, must never blank the screen. */
 export function readState(x: unknown): GameState | null {
-  if (!isObj(x) || x.v !== 1 || (x.stage !== 'setup' && x.stage !== 'ready') || !count(x.step)) return null;
+  if (!isObj(x) || x.v !== 1 || (x.stage !== 'setup' && x.stage !== 'ready') || (x.side !== undefined && x.side !== 'free' && x.side !== 'shadow') || !count(x.step)) return null;
   const { ticks, armies, reserve, politics, fellowship } = x;
   if (!Array.isArray(ticks) || !isObj(armies) || !isObj(reserve) || !isObj(politics) || !isObj(fellowship)) return null;
   if (typeof fellowship.region !== 'string' || !REGIONS[fellowship.region] || !Array.isArray(fellowship.companions)) return null;

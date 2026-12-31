@@ -268,6 +268,16 @@ export interface Level {
 }
 export const FULL: Level = { samples: 6, noise: 0 };
 /** Difficulty: the same rules and the same dice, but an easier Shadow misjudges how good its moves are. */
+/** The Free Peoples can be played in three ways, about equally strong. Which one you meet is the luck of the draw. */
+const STEADY: Mind = {
+  weights: { race: 25, revealed: 1, shield: 0, stalker: 1, huntDice: 1, vp: 5, threat: 3, grip: 5, siege: 4, freeVp: -20, freeThreat: -4, freeGrip: -4, shadowRegular: 0.3, shadowElite: 0.6, nazgul: 0.6, freeRegular: -0.7, freeElite: -1.2, freeLeader: -0.5, isengard: 3, sauron: 3, southrons: 3, shadowWar: 4, freeSteps: -1, freeActive: -1, freeWar: -2, saruman: 10, witchKing: 10, mouth: 10, aragorn: -9, gandalfWhite: -9, abroad: -0.5, shadowHand: 1, freeHand: -1, shadowTable: 2, freeTable: -2, shadowTiles: 3, freeTiles: -3, shadowRings: 2, freeRings: -3 },
+  habits: { decay: 0.7, walls: 2, conquest: 0.7, pace: 1.5, doubt: 3, huntDice: 2, mordorDice: 2, willCost: 2, flexCost: 0.5, ringCost: 4, hurry: 0, raid: 0.001 },
+};
+export const STYLES: readonly { name: string; does: string; mind: Mind }[] = [
+  { name: 'The Wanderer', does: 'steady on the road, careful with the Ring', mind: STEADY },
+  { name: 'The Swift', does: 'runs for Mount Doom', mind: { weights: STEADY.weights, habits: { ...STEADY.habits, hurry: 5 } } },
+  { name: 'The Captain', does: 'takes the war to the Shadow', mind: MINDS[0] },
+];
 export type Skill = 'easy' | 'normal' | 'hard';
 export const SKILLS: Record<Skill, Level> = { easy: { samples: 2, noise: 14 }, normal: { samples: 5, noise: 2.5 }, hard: FULL };
 export interface Player {

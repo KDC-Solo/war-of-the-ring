@@ -1,7 +1,7 @@
 // The history of the game: every action of both sides, turn by turn. Tap one for its dice, cards and changes.
 
 import { useEffect, useRef, useState } from 'react';
-import { FP, SH } from '../engine/game/board';
+import { FP, SH, type Side } from '../engine/game/board';
 import { idOf } from '../engine/game/describe';
 import type { Story } from '../engine/game/table';
 import type { Marks } from './BoardMap';
@@ -10,11 +10,12 @@ import { Board, NewsList } from './PlayFlow';
 import { Sheet } from './Sheet';
 
 const sideOf = (s: Story) => (s.side === FP ? 'free' : s.side === SH ? 'shadow' : 'plain');
-const WHO = { free: 'You', shadow: 'The Shadow', plain: '' } as const;
+const names = (me: Side) => ({ free: me === FP ? 'You' : 'The Free Peoples', shadow: me === SH ? 'You' : 'The Shadow', plain: '' });
 
-export function HistorySheet({ history, onClose, onShow }: { history: Story[]; onClose: () => void; onShow: (m: Marks, title: string) => void }) {
+export function HistorySheet({ me, history, onClose, onShow }: { me: Side; history: Story[]; onClose: () => void; onShow: (m: Marks, title: string) => void }) {
   const [open, setOpen] = useState<number | null>(null);
   const [only, setOnly] = useState<'all' | 'free' | 'shadow'>('all');
+  const WHO = names(me);
   const turns = [...new Set(history.map((s) => s.turn))].reverse();
   const story = open === null ? null : history[open]!;
   // Coming back from the details, the list is where it was.
@@ -36,7 +37,7 @@ export function HistorySheet({ history, onClose, onShow }: { history: Story[]; o
             {(story.regions.length > 0 || story.changes.some((c) => c.c === 'region')) && (
               <button type="button" className="btn with-icon" onClick={() => onShow({
                 regions: story.arrows.length ? story.regions.map(idOf) : [...new Set([...story.regions, ...story.changes.flatMap((c) => (c.c === 'region' ? [c.region] : []))])].map(idOf),
-                arrows: story.arrows.map(([a, b]) => [idOf(a), idOf(b)]), key: `story-${open}`,
+                side: story.side === FP ? 'free' : 'shadow', arrows: story.arrows.map(([a, b]) => [idOf(a), idOf(b)]), key: `story-${open}`,
               }, `Turn ${story.turn}: ${story.title}`)}><Icon name="search" />Show it on the map</button>
             )}
             <div className="pager">
@@ -47,7 +48,7 @@ export function HistorySheet({ history, onClose, onShow }: { history: Story[]; o
         ) : (
           <>
             <div className="seg" role="group" aria-label="Whose actions">
-              {([['all', 'All'], ['free', 'Yours'], ['shadow', 'The Shadow']] as const).map(([k, l]) => <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(k)}>{l}</button>)}
+              {([['all', 'All'], ...(me === FP ? [['free', 'Yours'], ['shadow', 'The Shadow']] : [['shadow', 'Yours'], ['free', 'Free Peoples']])] as ['all' | 'free' | 'shadow', string][]).map(([k, l]) => <button key={k} type="button" aria-pressed={only === k} onClick={() => setOnly(k)}>{l}</button>)}
             </div>
             {turns.map((n) => {
               const rows = history.flatMap((s, i) => (s.turn === n && (only === 'all' || sideOf(s) === only) ? [{ s, i }] : [])).reverse();

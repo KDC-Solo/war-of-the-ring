@@ -7,6 +7,8 @@ import { ALL_FIGURES, COMPANIONS, START, START_POLITICS, minus, plus, starterIn,
 export interface GameState {
   v: 1;
   stage: 'setup' | 'ready';
+  /** Which side the person will play; nothing yet means the Free Peoples. */
+  side?: 'free' | 'shadow';
   /** The setup step on screen, so a reload comes back to it. */
   step: number;
   /** Setup lines ticked off that are not armies. */

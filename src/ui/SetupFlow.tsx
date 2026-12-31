@@ -17,7 +17,8 @@ const ARMY_STEP: Record<number, readonly Nation[]> = { 2: FREE_NATIONS, 3: SHADO
 
 interface Line { id: string; text: ReactNode; picture?: ReactNode }
 
-const LINES: Record<number, Line[]> = {
+type SideName = 'free' | 'shadow';
+const lines = (side: SideName): Record<number, Line[]> => ({
   0: [
     { id: 'board', text: <>Lay out the <b>board</b>. Leave room beside it for cards, dice and lost figures.</> },
     { id: 'ringbearers', text: <>Put the <b>Ring-bearers</b> figure on <b>Rivendell</b>.</> },
@@ -35,16 +36,17 @@ const LINES: Record<number, Line[]> = {
     { id: 'active', text: <>The <b>Elves</b> and all <b>Shadow</b> nations go <b>Active</b> side up. The other Free Peoples go <b>Passive</b> side up.</> },
   ],
   5: [
-    { id: 'decks', text: <>Sort your <b>blue Event cards</b> by their backs into <b>2 decks</b>. Shuffle each one and put it on its space on the board.</>, picture: <DeckPicture /> },
-    { id: 'boxed', text: <>Leave the <b>red Event cards</b> and all <b>Hunt tiles</b> in the box. The app holds them for the Shadow.</> },
+    { id: 'decks', text: <>Sort your <b>{side === 'free' ? 'blue' : 'red'} Event cards</b> by their backs into <b>2 decks</b>. Shuffle each one and put it on its space on the board.</>, picture: <DeckPicture side={side} /> },
+    { id: 'boxed', text: <>Leave the <b>{side === 'free' ? 'red' : 'blue'} Event cards</b> and all <b>Hunt tiles</b> in the box. The app {side === 'free' ? 'holds the Shadow’s cards' : 'holds the Free Peoples’ cards'} and draws the tiles.</> },
   ],
-  6: [{ id: 'dice', text: <>Take your 4 blue Action dice and the Combat dice. The app rolls for the Shadow.</>, picture: <DicePicture /> }],
-};
+  6: [{ id: 'dice', text: <>Take your {side === 'free' ? '4 blue' : '7 red'} Action dice and the Combat dice. The app rolls for {side === 'free' ? 'the Shadow' : 'the Free Peoples'}.</>, picture: <DicePicture side={side} /> }],
+});
 
 const firstOpen = (s: GameState, ns: readonly Nation[]): Nation => ns.find((n) => unplaced(s, [n]).length > 0) ?? ns[0]!;
 
 export function SetupFlow({ game, onMarks }: { game: Game; onMarks: (m: Marks | null) => void }) {
   const { s, commit } = game;
+  const side: SideName = s.side ?? 'free';
   const step = Math.min(s.step, STEPS.length - 1);
   const nations = ARMY_STEP[step];
   const [picked, setNation] = useState<Nation>(() => firstOpen(s, nations ?? FREE_NATIONS));
@@ -97,6 +99,13 @@ export function SetupFlow({ game, onMarks }: { game: Game; onMarks: (m: Marks | 
           ))}
         </nav>
 
+        {step === 0 && (
+          <div className="who" role="group" aria-label="Which side do you play?">
+            {([['free', 'Free Peoples', 'Carry the Ring to Mount Doom'], ['shadow', 'The Shadow', 'Find the Ring, or conquer Middle-earth']] as const).map(([k, t, d]) => (
+              <button key={k} type="button" className={k} aria-pressed={side === k} onClick={() => commit({ ...s, side: k })}><b>{t}</b><small>{d}</small></button>
+            ))}
+          </div>
+        )}
         {nations && nation ? (
           <>
             <div className="tabs" role="tablist" aria-label="Nations">
@@ -131,7 +140,7 @@ export function SetupFlow({ game, onMarks }: { game: Game; onMarks: (m: Marks | 
           </>
         ) : (
           <ul className="lines">
-            {(LINES[step] ?? []).map((l) => (
+            {(lines(side)[step] ?? []).map((l) => (
               <li key={l.id}>
                 <button type="button" role="checkbox" aria-checked={s.ticks.includes(l.id)} onClick={() => tick(l.id)}>
                   <span className="tick"><Icon name="check" size={16} /></span>

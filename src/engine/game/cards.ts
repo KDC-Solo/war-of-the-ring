@@ -1,6 +1,6 @@
 // What the 96 Event cards do when played as events. (As Combat cards: see battle.ts.)
 
-import { attacks, canFly, groupProblem, march, marches, able, splits, type Attack, type March } from './army';
+import { attacks, canFly, groupProblem, march, marchProblem, marches, able, splits, type Attack, type March } from './army';
 import { pick, pickAny, rollDice, type Rules } from './ask';
 import { alarm, attackProblem, battle, casualties, loseLeaders, retreat, retreats } from './battle';
 import {
@@ -89,27 +89,69 @@ export function travelReach(g: Game, how: Travel, chars: readonly number[]): num
   return how.outside && at >= 0 ? reach(g, at, steps, how.intoSiege).filter((r) => r !== at) : [];
 }
 /** Which armies a card may move or send, when the person may choose the figures. */
-export type Host =
-  | { ask: 'host'; how: 'trek'; steps: number }
-  | { ask: 'host'; how: 'woses' }
-  | { ask: 'host'; how: 'help' };
+export type Host = { ask: 'host' } & (
+  /** Up to `steps` regions; to join another army (`gather`), or with a Companion. */
+  | { how: 'trek'; side: Side; steps: number; gather?: boolean; used?: number[] }
+  /** One region, for an army that has this figure with it. */
+  | { how: 'move'; side: Side; led: Led; used: number[] }
+  | { how: 'attack'; side: Side; led: Led; siege?: boolean }
+  | { how: 'fleet'; side: Side } | { how: 'woses'; side: Side } | { how: 'help'; side: Side }
+);
+type Led = 'nazgul' | 'witchKing' | 'isengard' | null;
+const isWith = (s: Stack, led: Led): boolean =>
+  led === null || (led === 'nazgul' ? nazgulLeadership(s) > 0 : led === 'witchKing' ? s.chars.includes(WITCH_KING) : s.reg[ISENGARD]! + s.eli[ISENGARD]! > 0);
+const LED_TEXT = { nazgul: 'A Nazgûl', witchKing: 'The Witch-king', isengard: 'An Isengard unit' };
+/** The card lets the person move Nazgûl however they like. */
+export interface Flight { ask: 'nazgul' }
+export function flightProblem(g: Game, p: { nazgul: readonly { from: number; to: number; count: number }[]; witchKing?: number }): string | null {
+  const left = new Map<number, number>();
+  for (const { from, to, count } of p.nazgul) {
+    const l = (left.get(from) ?? nazgulAt(g, from)) - count;
+    if (l < 0 || count < 1) return 'Those Nazgûl are not there.';
+    if (!canFly(g, to)) return 'Nazgûl cannot enter that Stronghold.';
+    left.set(from, l);
+  }
+  return p.witchKing !== undefined && (g.chr[WITCH_KING]! < 0 || !canFly(g, p.witchKing)) ? 'The Witch-king cannot go there.' : null;
+}
 /** Why an answer that is not on a card's own list is against the rules, or null. */
 export function customProblem(g: Game, about: unknown, answer: unknown): string | null {
-  const a = about as Travel | Host | undefined;
-  if (!a || answer === null) return null;
+  const a = about as Travel | Host | Flight | undefined;
+  if (!a || answer === null || answer === 'move') return null;
+  if (a.ask === 'nazgul') return flightProblem(g, answer as NazgulPlan);
   if (a.ask === 'travel') { const x = answer as Group; return travelReach(g, a, x.chars).includes(x.to) ? null : 'They cannot get there.'; }
   if (a.how === 'help') { const x = answer as Attack; return attackProblem(g, FP, x.from, x.to, x.army) ?? (x.from !== x.to && g.siege[x.to] && g.ctrl[x.to] === FP ? null : 'That army is not besieging a Stronghold.'); }
+  if (a.how === 'attack') {
+    const x = answer as Attack;
+    if (!isWith(x.army, a.led)) return `${LED_TEXT[a.led!]} must be with this army.`;
+    if (a.siege && (x.from !== x.to || g.ctrl[x.from] === a.side)) return 'Only an army around a Stronghold can do that.';
+    return attackProblem(g, a.side, x.from, x.to, x.army);
+  }
+  if (a.how === 'move') {
+    const x = answer as March;
+    if (a.used.includes(x.from)) return 'That army has moved already.';
+    return isWith(x.army, a.led) ? marchProblem(g, a.side, [x]) : `${LED_TEXT[a.led!]} must be with this army.`;
+  }
+  if (a.how === 'fleet') {
+    const x = answer as March;
+    if (x.from !== UMBAR || !gondorCoast.includes(x.to)) return 'The fleet sails from Umbar to the coast of Gondor.';
+    for (let n = 0; n < 8; n++) if (!atWar(g, n) && x.army.reg[n]! + x.army.eli[n]! > 0) return 'A nation that is not At War cannot sail.';
+    // Against an army in the way it is a battle, so only the landing itself is limited to ten.
+    return groupProblem(g, a.side, x.from, x.army, [x.to], !canEnter(g, a.side, x.to));
+  }
   if (a.how === 'woses') { const x = answer as March; return NAT[x.from] !== ROHAN || !woses(g).includes(x.to) ? 'That way is not open.' : groupProblem(g, FP, x.from, x.army, [x.to]); }
   const x = answer as Trek;
-  if (x.army.chars.length === 0) return 'A Companion must go with this army.';
-  if (x.path.length < 1 || x.path.length > a.steps || besieged(g, FP, x.from) || x.path.some((r, k) => !canEnter(g, FP, r) || !ADJ[k ? x.path[k - 1]! : x.from]!.includes(r))) return 'That way is not open.';
-  return groupProblem(g, FP, x.from, x.army, x.path);
+  const goal = x.path[x.path.length - 1]!;
+  if (a.used?.includes(x.from)) return 'That army has moved already.';
+  if (!a.gather && x.army.chars.length === 0) return 'A Companion must go with this army.';
+  if (x.path.length < 1 || x.path.length > a.steps || besieged(g, a.side, x.from) || x.path.some((r, k) => !canEnter(g, a.side, r) || !ADJ[k ? x.path[k - 1]! : x.from]!.includes(r))) return 'That way is not open.';
+  if (a.gather && (unitsAt(g, a.side, goal) === 0 || besieged(g, a.side, goal))) return 'It must end with another of your armies.';
+  return groupProblem(g, a.side, x.from, x.army, x.path);
 }
 /** Ask, and hold the answer to the rules. */
-function* choose<T>(g: Game, why: 'card_army' | 'card_companions', options: readonly T[], about: Travel | Host): Rules<T | undefined> {
+function* choose<T>(g: Game, why: 'card_army' | 'card_companions' | 'card_nazgul', options: readonly T[], about: Travel | Host | Flight): Rules<T | undefined> {
   if (!options.length) return undefined;
   // Even one option on the list is a real choice: other figures could go.
-  const a = (yield { type: 'pick', side: FP, why, options, about }) as T;
+  const a = (yield { type: 'pick', side: about.ask === 'travel' ? FP : about.ask === 'nazgul' ? SH : about.side, why, options, about }) as T;
   const wrong = customProblem(g, about, a);
   if (wrong) throw new Error(wrong);
   return a;
@@ -165,7 +207,7 @@ export function flyNazgul(g: Game, p: { nazgul: readonly { from: number; to: num
   if (p.witchKing !== undefined) g.chr[WITCH_KING] = p.witchKing;
 }
 function* moveNazgul(g: Game): Rules {
-  const p = yield* pick(SH, 'card_nazgul', [null, ...nazgulPlans(g)]);
+  const p = yield* choose<NazgulPlan | null>(g, 'card_nazgul', [null, ...nazgulPlans(g)], { ask: 'nazgul' });
   if (p) flyNazgul(g, p);
 }
 const nazgulWithRing = (g: Game) => g.mordor < 0 && (nazgulAt(g, g.region) > 0 || g.chr[WITCH_KING] === g.region);
@@ -205,21 +247,24 @@ function trek(g: Game, side: Side, t: Trek): void {
   for (const to of t.path) { moveStack(g, t.army, from, to); settle(g, from); arrive(g, side, to); from = to; }
   trim(g, side, from, 10);
 }
-/** Several armies move one region each; `fits` limits which. No army moves twice. */
-function* moveArmies(g: Game, side: Side, count: number, fits: (m: March) => boolean): Rules {
+/** Several armies move one region each, each with a certain figure if `led`. No army moves twice. */
+function* moveArmies(g: Game, side: Side, count: number, led: Led): Rules {
   const used = new Set<number>();
   for (let k = 0; k < count; k++) {
-    const m = yield* pick(side, 'card_army', [null, ...marches(g, side).filter((x) => !used.has(x.from) && fits(x))]);
+    const options = marches(g, side).filter((x) => !used.has(x.from) && isWith(x.army, led));
+    if (!options.length) return;
+    const m = yield* choose<March | null>(g, 'card_army', [null, ...options], { ask: 'host', how: 'move', side, led, used: [...used] });
     if (!m) return;
     march(g, side, [m]);
     used.add(m.from); used.add(m.to);
   }
 }
 /** One army moves, or attacks, or neither. */
-function* moveOrAttack(g: Game, armies: number, fits: (s: Stack) => boolean): Rules {
-  const options: (null | 'move' | Attack)[] = [null, ...(marches(g, SH).some((m) => fits(m.army)) ? ['move' as const] : []), ...attacks(g, SH).filter((x) => fits(x.army))];
-  const x = yield* pick(SH, 'card_army', options);
-  if (x === 'move') yield* moveArmies(g, SH, armies, (m) => fits(m.army));
+function* moveOrAttack(g: Game, armies: number, led: Led): Rules {
+  const options: (null | 'move' | Attack)[] = [null, ...(marches(g, SH).some((m) => isWith(m.army, led)) ? ['move' as const] : []), ...attacks(g, SH).filter((x) => isWith(x.army, led))];
+  if (options.length === 1) return;
+  const x = yield* choose<null | 'move' | Attack>(g, 'card_army', options, { ask: 'host', how: 'attack', side: SH, led });
+  if (x === 'move') yield* moveArmies(g, SH, armies, led);
   else if (x) yield* battle(g, SH, x.from, x.to, x.army);
 }
 
@@ -250,11 +295,11 @@ const ents: Effect = {
 /** The Fellowship is on the road, not in a settlement of the Free Peoples (whoever holds it now). */
 const inTheWild = (g: Game) => g.mordor >= 0 || HOME[g.region] !== FP;
 const tracked = (g: Game) => g.mordor < 0 && g.progress >= 1;
-const siegeAttacks = (g: Game, fits: (s: Stack) => boolean) => attacks(g, SH).filter((x) => x.from === x.to && fits(x.army));
-const longSiege = (fits: (s: Stack) => boolean, ready: (g: Game) => boolean): Effect => ({
-  when: (g) => ready(g) && siegeAttacks(g, fits).some((x) => g.ctrl[x.from] === FP),
+const siegeAttacks = (g: Game, led: Led) => attacks(g, SH).filter((x) => x.from === x.to && isWith(x.army, led));
+const longSiege = (led: Led, ready: (g: Game) => boolean): Effect => ({
+  when: (g) => ready(g) && siegeAttacks(g, led).some((x) => g.ctrl[x.from] === FP),
   play: function* (g) {
-    const x = yield* pick(SH, 'card_army', siegeAttacks(g, fits).filter((y) => g.ctrl[y.from] === FP));
+    const x = (yield* choose<Attack>(g, 'card_army', siegeAttacks(g, led).filter((y) => g.ctrl[y.from] === FP), { ask: 'host', how: 'attack', side: SH, led, siege: true }))!;
     yield* battle(g, SH, x.from, x.to, x.army, { rounds: 3, muzzled: true });
   },
 });
@@ -392,7 +437,7 @@ const FREE_EFFECTS: Record<string, Effect> = {
   'The Red Arrow': { when: (g) => g.act[GONDOR] === 1, play: function* (g) { advance(g, ROHAN); yield* unitAndLeader(g, ROHAN, EDORAS); } },
   'Help Unlooked For': {
     when: (g) => helpers(g).length > 0,
-    play: function* (g) { const x = (yield* choose<Attack>(g, 'card_army', helpers(g), { ask: 'host', how: 'help' }))!; yield* battle(g, FP, x.from, x.to, x.army, { fewer: unitsAt(g, FP, x.to) }); },
+    play: function* (g) { const x = (yield* choose<Attack>(g, 'card_army', helpers(g), { ask: 'host', how: 'help', side: FP }))!; yield* battle(g, FP, x.from, x.to, x.army, { fewer: unitsAt(g, FP, x.to) }); },
   },
   'Paths of the Woses': {
     when: (g) => atWar(g, ROHAN) && ALL.some((r) => NAT[r] === ROHAN && unitsAt(g, FP, r) > 0) && woses(g).length > 0,
@@ -403,14 +448,14 @@ const FREE_EFFECTS: Record<string, Effect> = {
         if (stackUnits(army) === unitsAt(g, FP, from) && NATS[FP].some((n) => all.ldr[n]! > army.ldr[n]!)) continue;
         for (const to of woses(g)) if (unitsAt(g, FP, to) + stackUnits(army) <= 10) options.push({ from, to, army });
       }
-      const m = yield* choose<March>(g, 'card_army', options, { ask: 'host', how: 'woses' });
+      const m = yield* choose<March>(g, 'card_army', options, { ask: 'host', how: 'woses', side: FP });
       if (m) { moveStack(g, m.army, m.from, m.to); settle(g, m.from); arrive(g, FP, m.to); }
     },
   },
   'Through a Day and a Night': {
     when: (g) => abroad(g).some((i) => unitsAt(g, FP, g.chr[i]!) > 0),
     play: function* (g) {
-      const t = yield* choose<Trek>(g, 'card_army', treks(g, FP, 2, () => true, (s) => s.chars.length > 0, () => true), { ask: 'host', how: 'trek', steps: 2 });
+      const t = yield* choose<Trek>(g, 'card_army', treks(g, FP, 2, () => true, (s) => s.chars.length > 0, () => true), { ask: 'host', how: 'trek', side: FP, steps: 2 });
       if (t) trek(g, FP, t);
     },
   },
@@ -510,17 +555,17 @@ const SHADOW_EFFECTS: Record<string, Effect> = {
       yield* strike(g, FP, x.to, nazgulCount(armyAt(g, SH, x.from)), 5);
     },
   },
-  'Grond, Hammer of the Underworld': longSiege((s) => s.chars.includes(WITCH_KING), (g) => g.chr[WITCH_KING]! >= 0),
+  'Grond, Hammer of the Underworld': longSiege('witchKing', (g) => g.chr[WITCH_KING]! >= 0),
   'The Palantír of Orthanc': onTheTable((g) => g.chr[SARUMAN]! >= 0),
   'Wormtongue': onTheTable((g) => g.chr[SARUMAN]! >= 0),
-  'The Ringwraiths Are Abroad': { play: function* (g) { yield* moveNazgul(g); yield* moveOrAttack(g, 2, (s) => nazgulLeadership(s) > 0); } },
+  'The Ringwraiths Are Abroad': { play: function* (g) { yield* moveNazgul(g); yield* moveOrAttack(g, 2, 'nazgul'); } },
   'The Black Captain Commands': {
     when: (g) => g.chr[WITCH_KING]! >= 0,
     play: function* (g) {
       const r = g.chr[WITCH_KING]!;
       const how = yield* pick(SH, 'card_option', ['move', ...(g.resL[SAURON]! > 0 && canRaise(g, SH, r) ? ['recruit'] : [])]);
       if (how === 'recruit') raise(g, SH, SAURON, 'leader', 2, r); else yield* moveNazgul(g);
-      yield* moveOrAttack(g, 1, (s) => s.chars.includes(WITCH_KING));
+      yield* moveOrAttack(g, 1, 'witchKing');
     },
   },
 
@@ -530,7 +575,7 @@ const SHADOW_EFFECTS: Record<string, Effect> = {
       for (const r of SETTLEMENTS[ELVES]!) if (SET[r] === STRONGHOLD && !g.siege[r] && has(g, ELVES, r)) yield* strike(g, FP, r, g.reg[ELVES * RN + r]! + g.eli[ELVES * RN + r]!, 6);
     },
   },
-  'The Fighting Uruk-hai': longSiege((s) => s.reg[ISENGARD]! + s.eli[ISENGARD]! > 0, (g) => g.chr[SARUMAN]! >= 0),
+  'The Fighting Uruk-hai': longSiege('isengard', (g) => g.chr[SARUMAN]! >= 0),
   'Denethor’s Folly': {
     when: (g) => besieged(g, FP, MINAS_TIRITH),
     play: function* (g) {
@@ -553,23 +598,25 @@ const SHADOW_EFFECTS: Record<string, Effect> = {
     },
   },
   'Shadows Gather': {
-    play: function* (g) { const t = yield* pickAny(SH, 'card_army', gatherings(g, 3)); if (t) trek(g, SH, t); },
+    play: function* (g) { const t = yield* choose<Trek>(g, 'card_army', gatherings(g, 3), { ask: 'host', how: 'trek', side: SH, steps: 3, gather: true }); if (t) trek(g, SH, t); },
   },
   'The Shadow Lengthens': {
     play: function* (g) {
       const used = new Set<number>();
       for (let k = 0; k < 2; k++) {
-        const t = yield* pick(SH, 'card_army', [null, ...gatherings(g, 2).filter((x) => !used.has(x.from))]);
+        const options = gatherings(g, 2).filter((x) => !used.has(x.from));
+        if (!options.length) return;
+        const t = yield* choose<Trek | null>(g, 'card_army', [null, ...options], { ask: 'host', how: 'trek', side: SH, steps: 2, gather: true, used: [...used] });
         if (!t) return;
         trek(g, SH, t); used.add(t.from); used.add(t.path[t.path.length - 1]!);
       }
     },
   },
-  'The Shadow is Moving': { when: allAtWar, play: function* (g) { yield* moveArmies(g, SH, 4, () => true); } },
+  'The Shadow is Moving': { when: allAtWar, play: function* (g) { yield* moveArmies(g, SH, 4, null); } },
   'Corsairs of Umbar': {
     when: (g) => atWar(g, SOUTHRONS) && fleets(g).length > 0,
     play: function* (g) {
-      const m = yield* pick(SH, 'card_army', fleets(g));
+      const m = (yield* choose<March>(g, 'card_army', fleets(g), { ask: 'host', how: 'fleet', side: SH }))!;
       if (canEnter(g, SH, m.to)) {
         march(g, SH, [m]);
         // Joining a siege, the fleet attacks at once.

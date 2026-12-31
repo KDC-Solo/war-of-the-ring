@@ -2,23 +2,25 @@
 // are set in layout effects, so they change together with the question and a quick tap never meets old ones.
 
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
-import { choiceProblem, problem, usedAs, type Act, type Choice, type Recruit } from '../engine/game/actions';
+import { choiceProblem, minionRegions, problem, usedAs, type Act, type Choice, type Recruit } from '../engine/game/actions';
 import { able, attacks, marchProblem, marches, type March } from '../engine/game/army';
-import { ADJ, FP, NAT, NATS, SETTLEMENTS, SH, at, regionName } from '../engine/game/board';
-import { CARDS } from '../engine/game/cardlist';
+import { ADJ, FP, NAT, NATS, RN, SETTLEMENTS, SH, at, regionName, type Side } from '../engine/game/board';
+import { CARDS, POWER_TOO_GREAT, TOM_BOMBADIL } from '../engine/game/cardlist';
 import { cardProblem } from '../engine/game/cards';
 import { FACE_NAME, describeAct, describeChoice, idOf, nationName, stackText, who } from '../engine/game/describe';
 import { groupLevel, reach, separateReach } from '../engine/game/hunt';
-import { armyAt, atWar, companions, copyStack, isLed, stackUnits, type Face, type Game, type Stack } from '../engine/game/state';
+import { MOUTH, SARUMAN, WITCH_KING, armyAt, atWar, companions, nazgulAt, onTable, copyStack, isLed, stackUnits, type Face, type Game, type Stack } from '../engine/game/state';
 import { possibleCards, type Table } from '../engine/game/table';
 import { ArmyEditor } from './ArmyEditor';
 import type { Marks } from './BoardMap';
+import { sideName } from './boardView';
 import { CardPicker } from './CardPicker';
 import { DieFace } from './dice';
+import { Flight } from './Flight';
 import { Hint } from './Hint';
 
 type Kind = Act['a'];
-const KINDS: { k: Kind; label: string; d: string }[] = [
+const KINDS: { k: Kind; label: string; dark?: string; d: string }[] = [
   { k: 'walk', label: 'Move the Fellowship', d: 'M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14ZM12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z' },
   { k: 'hide', label: 'Hide the Fellowship', d: 'M3 12c3 4.5 6 6.5 9 6.5s6-2 9-6.5M6 16l-1.5 2.5M12 18.5V21M18 16l1.5 2.5' },
   { k: 'march', label: 'Move armies', d: 'M3 12h15M12.5 6.5 18.5 12l-6 5.5' },
@@ -32,88 +34,97 @@ const KINDS: { k: Kind; label: string; d: string }[] = [
   { k: 'envoy', label: 'A Companion rouses their people', d: 'M4 10v4h4l7 5V5l-7 5ZM18 9a5 5 0 0 1 0 6' },
   { k: 'gandalf', label: 'Bring Gandalf the White', d: 'M12 2.5 14.2 9.8 21.5 12 14.2 14.2 12 21.5 9.8 14.2 2.5 12 9.8 9.8Z' },
   { k: 'aragorn', label: 'Crown Aragorn', d: 'M4 18V7l4.5 4L12 5l3.5 6L20 7v11Z' },
-  { k: 'dispel', label: 'Remove a Shadow card', d: 'M6 3h12v18H6ZM3 21 21 3' },
+  { k: 'minions', label: 'Move Nazgûl and Minions', d: 'M12 3c3 0 4.5 2.4 4.5 5.2 0 3 1.6 4.6 1.6 8.8L15.5 21h-7l-2.6-4c0-4.2 1.6-5.8 1.6-8.8C7.5 5.4 9 3 12 3ZM10 9h.01M14 9h.01' },
+  { k: 'minion', label: 'Bring in a Minion', d: 'M4 18V8l4 4 4-7 4 7 4-4v10Z' },
+  { k: 'voice', label: 'The Voice of Saruman', d: 'M9 21.5 10 8 8 3l3 2 1-3 1 3 3-2-2 5 1 13.5Z' },
+  { k: 'dispel', label: 'Remove a Shadow card', dark: 'Remove a card of the Free Peoples', d: 'M6 3h12v18H6ZM3 21 21 3' },
   { k: 'skip', label: 'Set the die aside', d: 'M6 6l12 12M18 6 6 18' },
 ];
+const label = (x: { label: string; dark?: string }, me: Side): string => (me === SH ? x.dark ?? x.label : x.label);
 const KindIcon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" aria-hidden><path d={d} /></svg>;
 /** Kinds with exactly one way to do them need no further choice. */
 const PLAIN = new Set<Kind>(['walk', 'hide', 'aragorn', 'skip']);
-const LISTED = new Set<Kind>(['draw', 'diplomacy', 'envoy', 'gandalf', 'dispel']);
+const LISTED = new Set<Kind>(['draw', 'diplomacy', 'envoy', 'gandalf', 'dispel', 'voice']);
 
-export interface PanelProps { t: Table; beat: number; onAnswer: (a: unknown, card?: number) => void; onMarks: (m: Marks | null) => void }
+export interface PanelProps { t: Table; beat: number; onAnswer: (a: unknown, card?: number | number[]) => void; onMarks: (m: Marks | null) => void }
 
 export function ActionPanel({ t, beat, onAnswer, onMarks, news, reminder }: PanelProps & { news: ReactNode; reminder: ReactNode }) {
-  const g = t.g, dice = g.dice[FP];
+  const g = t.g, me = t.me, them = t.them, mine = sideName(me), dice = g.dice[me];
   const options = t.stop.type === 'pick' ? (t.stop.q.options as Choice[]) : [];
   const faces = [...new Set(dice)];
   const [die, setDie] = useState<Face | null>(faces.length === 1 ? faces[0]! : null);
   const [kind, setKind] = useState<Kind | null>(null);
   const [act, setAct] = useState<Act | null>(null);
   const [ring, setRing] = useState(false);
-  const reset = (d: Face | null = null) => { setDie(d); setKind(null); setAct(null); setRing(false); };
+  /** Your own cards that pay for an action. */
+  const [paid, setPaid] = useState<number[]>([]);
+  const reset = (d: Face | null = null) => { setDie(d); setKind(null); setAct(null); setRing(false); setPaid([]); };
   useEffect(() => { reset(faces.length === 1 ? faces[0]! : null); }, [beat]);
   useLayoutEffect(() => { if (!kind || PLAIN.has(kind) || LISTED.has(kind) || kind === 'card') onMarks({ regions: [], key: `turn-${beat}`, focus: kind ? [] : undefined }); }, [kind, beat, onMarks]);
 
   const legal = options.filter((c): c is Choice & { do: 'die' } => c.do === 'die' && c.die === die).map((c) => c.act);
-  const cards = useMemo(() => (die ? possibleCards(g, t.shown).filter((card) => !cardProblem(g, FP, card) && usedAs(g, FP, die, { a: 'card', card })) : []), [die, beat]);
-  const kinds = KINDS.filter(({ k }) => (k === 'card' ? cards.length > 0 : legal.some((a) => a.a === k)));
+  const cards = useMemo(() => (die ? possibleCards(g, t.shown, me).filter((card) => !cardProblem(g, me, card) && usedAs(g, me, die, { a: 'card', card })) : []), [die, beat]);
+  const kinds = KINDS.filter(({ k }) => (k === 'card' ? cards.length > 0 : k === 'dispel' && me === SH ? canPay(t) : k === 'minions' ? canMove(g, me, die) : legal.some((a) => a.a === k)));
   const canPass = options.some((c) => c.do === 'pass'), rings = options.filter((c): c is Choice & { do: 'ring' } => c.do === 'ring' && c.die === die);
 
   const open = (k: Kind) => { setKind(k); setAct(PLAIN.has(k) ? legal.find((a) => a.a === k)! : null); };
   const choice: Choice | null = die && act ? { do: 'die', die, act } : null;
   const card = act?.a === 'card' ? act.card : undefined;
   // A card from the person's real hand is checked when it is shown.
-  const wrong = choice && card === undefined ? choiceProblem(g, FP, choice) : null;
-  const editor = kind === 'march' || kind === 'attack' ? <ArmyMoves key={`${kind}${beat}`} g={g} kind={kind} die={die!} onAct={setAct} onMarks={onMarks} />
+  const wrong = choice && card === undefined && !paid.length ? choiceProblem(g, me, choice) : null;
+  const editor = kind === 'march' || kind === 'attack' ? <ArmyMoves key={`${kind}${beat}`} g={g} me={me} kind={kind} die={die!} onAct={setAct} onMarks={onMarks} />
     : kind === 'separate' || kind === 'companions' ? <Travellers key={`${kind}${beat}`} g={g} kind={kind} onAct={setAct} onMarks={onMarks} />
-      : kind === 'recruit' ? <Recruiting key={beat} g={g} onAct={setAct} onMarks={onMarks} />
-        : kind === 'card' ? <CardPicker cards={cards} chosen={card ?? null} onPick={(c) => setAct({ a: 'card', card: c })} />
+      : kind === 'minions' ? <Flight key={`f${beat}`} g={g} mouth onMarks={onMarks} onChange={(p) => setAct(p ? { a: 'minions', ...p } : null)} />
+      : kind === 'minion' ? <Arrival key={`a${beat}`} g={g} onAct={setAct} onMarks={onMarks} />
+      : kind === 'dispel' && me === SH ? <Price key={`p${beat}`} t={t} onAct={(a, cards) => { setAct(a); setPaid(cards); }} />
+      : kind === 'recruit' ? <Recruiting key={beat} g={g} me={me} onAct={setAct} onMarks={onMarks} />
+        : kind === 'card' ? <CardPicker side={me} cards={cards} chosen={card ?? null} onPick={(c) => setAct({ a: 'card', card: c })} />
           : kind && LISTED.has(kind) ? (
             <div className="choices">
               {legal.filter((a) => a.a === kind).map((a, i) => <button key={i} type="button" className="btn" aria-pressed={act === a} onClick={() => setAct(a)}>{listLabel(a)}</button>)}
             </div>
           ) : null;
-  const told = act && describeAct(FP, act);
+  const told = act && describeAct(me, act);
 
   return (
     <>
       <div className="panel-body" data-testid="your-turn">
         {!kind && news}
-        <p className="kicker">Your turn{g.dice[SH].length > 0 && `. The Shadow has ${g.dice[SH].length} ${g.dice[SH].length === 1 ? 'die' : 'dice'} left`}</p>
-        <h1>{kind ? KINDS.find((x) => x.k === kind)!.label : die ? `Use your ${FACE_NAME[die]} die` : 'Which die do you use?'}</h1>
+        <p className="kicker">Your turn{g.dice[them].length > 0 && `. ${them === SH ? 'The Shadow has' : 'The Free Peoples have'} ${g.dice[them].length} ${g.dice[them].length === 1 ? 'die' : 'dice'} left`}</p>
+        <h1>{kind ? label(KINDS.find((x) => x.k === kind)!, me) : die ? `Use your ${FACE_NAME[die]} die` : 'Which die do you use?'}</h1>
         <div className="dice-row-pick" role="group" aria-label="Your dice">
           {faces.map((f) => (
             <button key={f} type="button" aria-pressed={die === f} aria-label={`${FACE_NAME[f]}${dice.filter((d) => d === f).length > 1 ? `, ${dice.filter((d) => d === f).length} dice` : ''}`} onClick={() => reset(f)}>
-              {dice.filter((d) => d === f).map((_, i) => <DieFace key={i} face={f} side="free" label={false} />)}
+              {dice.filter((d) => d === f).map((_, i) => <DieFace key={i} face={f} side={mine} label={false} />)}
             </button>
           ))}
         </div>
         {die && !kind && !ring && (
           <ul className="kinds">
-            {kinds.map(({ k, label, d }) => <li key={k}><button type="button" onClick={() => open(k)}><KindIcon d={d} />{label}</button></li>)}
+            {kinds.map((x) => <li key={x.k}><button type="button" onClick={() => open(x.k)}><KindIcon d={x.d} />{label(x, me)}</button></li>)}
             {rings.length > 0 && <li><button type="button" onClick={() => setRing(true)}><KindIcon d="M12 9a6 6 0 1 1 0 12 6 6 0 0 1 0-12ZM12 2l3 3.5L12 9 9 5.5Z" />Change this die with an Elven Ring</button></li>}
           </ul>
         )}
-        {ring && <div className="choices">{rings.map((c) => <button key={c.to} type="button" className="btn with-die" onClick={() => onAnswer(c)}><DieFace face={c.to} side="free" size={30} label={false} />{FACE_NAME[c.to]}</button>)}</div>}
+        {ring && <div className="choices">{rings.map((c) => <button key={c.to} type="button" className="btn with-die" onClick={() => onAnswer(c)}><DieFace face={c.to} side={mine} size={30} label={false} />{FACE_NAME[c.to]}</button>)}</div>}
         {editor}
         {told && (PLAIN.has(kind!) || kind === 'card') && kind !== 'skip' && <div className="told">{told.lines.map((l) => <p key={l}>{l}</p>)}</div>}
         {wrong && <p className="warn" role="status">{wrong}</p>}
         {!kind && !ring && <Hint t={t} beat={beat} onUse={onAnswer} onMarks={onMarks} say={(h) => {
-          const c = h.answer as Choice, d = describeChoice(FP, c);
-          return <>{c.do === 'die' && <DieFace face={c.die} side="free" size={30} />}<span><b>{d.title}</b>{d.lines.map((l) => <small key={l}>{l}</small>)}</span></>;
+          const c = h.answer as Choice, d = describeChoice(me, c);
+          return <>{c.do === 'die' && <DieFace face={c.die} side={mine} size={30} />}<span><b>{d.title}</b>{d.lines.map((l) => <small key={l}>{l}</small>)}</span></>;
         }} />}
         {!kind && reminder}
       </div>
       <footer className="panel-foot">
         {(kind || ring) && <button type="button" className="btn" onClick={() => reset(die)}>Back</button>}
         {!kind && !ring && canPass && <button type="button" className="btn" onClick={() => onAnswer({ do: 'pass' })}>Pass</button>}
-        {kind && <button type="button" className="btn primary" disabled={!choice || !!wrong} onClick={() => onAnswer(choice, card)}>{act ? sayDone(act) : 'Choose first'}</button>}
+        {kind && <button type="button" className="btn primary" disabled={!choice || !!wrong} onClick={() => onAnswer(choice, paid.length ? paid : card)}>{act ? sayDone(act) : 'Choose first'}</button>}
       </footer>
     </>
   );
 }
 const listLabel = (a: Act): string => a.a === 'draw' ? (a.pile === 0 ? 'Character deck' : 'Strategy deck') : a.a === 'diplomacy' ? nationName(a.nation) : a.a === 'envoy' ? who(a.who)
-  : a.a === 'gandalf' ? regionName(a.region) : a.a === 'dispel' ? `${CARDS[SH][a.card]!.name}${a.ring ? ', with an Elven Ring' : ''}` : a.a;
+  : a.a === 'gandalf' ? regionName(a.region) : a.a === 'voice' ? (a.elites ? 'Two Regulars in Orthanc become Elites' : 'One Regular in every Isengard settlement') : a.a === 'dispel' ? `${CARDS[SH][a.card]!.name}${a.ring ? ', with an Elven Ring' : ''}` : a.a;
 const sayDone = (a: Act): string => {
   switch (a.a) {
     case 'march': return a.moves.length > 1 ? 'Move both armies' : `Move to ${regionName(a.moves[0]!.to)}`;
@@ -121,34 +132,36 @@ const sayDone = (a: Act): string => {
     case 'card': return 'Play this card';
     case 'recruit': return 'Bring them in';
     case 'skip': return 'Set it aside';
+    case 'minion': return `Place in ${regionName(a.region)}`;
+    case 'dispel': return 'Remove it';
     case 'separate': return `Go to ${regionName(a.to)}`;
     default: return 'Done';
   }
 };
 
 // ---- armies ------------------------------------------------------------------------------------------------
-function ArmyMoves({ g, kind, die, onAct, onMarks }: { g: Game; kind: 'march' | 'attack'; die: Face; onAct: (a: Act | null) => void; onMarks: (m: Marks) => void }) {
+function ArmyMoves({ g, me, kind, die, onAct, onMarks }: { g: Game; me: Side; kind: 'march' | 'attack'; die: Face; onAct: (a: Act | null) => void; onMarks: (m: Marks) => void }) {
   const [done, setDone] = useState<March[]>([]);
   const [from, setFrom] = useState<number | null>(null);
   const [to, setTo] = useState<number | null>(null);
   const [army, setArmy] = useState<Stack | null>(null);
   const alone = die === 'character', two = kind === 'march' && !alone && done.length === 0;
 
-  const starts = useMemo(() => [...new Set((kind === 'march' ? marches(g, FP) : attacks(g, FP)).filter((x) => !alone || isLed(g, x.army)).map((x) => x.from))].filter((r) => !done.some((m) => m.from === r)), [g, kind, done]);
-  const all = from === null ? null : (() => { const s = armyAt(g, FP, from); return kind === 'attack' ? { ...able(s, (n) => atWar(g, n)), chars: s.chars } : able(s, () => true); })();
+  const starts = useMemo(() => [...new Set((kind === 'march' ? marches(g, me) : attacks(g, me)).filter((x) => !alone || isLed(g, x.army)).map((x) => x.from))].filter((r) => !done.some((m) => m.from === r)), [g, kind, done]);
+  const all = from === null ? null : (() => { const s = armyAt(g, me, from); return kind === 'attack' ? { ...able(s, (n) => atWar(g, n)), chars: s.chars } : able(s, () => true); })();
   const ends = useMemo(() => {
     if (from === null) return [];
-    if (kind === 'attack') return [...new Set(attacks(g, FP).filter((x) => x.from === from).map((x) => x.to))];
-    return [...new Set(marches(g, FP).filter((x) => x.from === from).map((x) => x.to))];
+    if (kind === 'attack') return [...new Set(attacks(g, me).filter((x) => x.from === from).map((x) => x.to))];
+    return [...new Set(marches(g, me).filter((x) => x.from === from).map((x) => x.to))];
   }, [g, kind, from]);
 
-  const choose = (r: number) => { setFrom(r); setTo(null); const s = armyAt(g, FP, r); setArmy(kind === 'attack' ? { ...able(s, (n) => atWar(g, n)), chars: s.chars.slice() } : able(s, () => true)); };
+  const choose = (r: number) => { setFrom(r); setTo(null); const s = armyAt(g, me, r); setArmy(kind === 'attack' ? { ...able(s, (n) => atWar(g, n)), chars: s.chars.slice() } : able(s, () => true)); };
   const aim = (r: number) => {
     setTo(r);
     // Troops of a nation at peace stay behind when the way leads over a border.
-    if (kind === 'march' && army && from !== null && marchProblem(g, FP, [{ from, to: r, army }])) {
+    if (kind === 'march' && army && from !== null && marchProblem(g, me, [{ from, to: r, army }])) {
       const fit = able(army, (n) => atWar(g, n) || NAT[r]! < 0 || NAT[r] === n);
-      if (!marchProblem(g, FP, [{ from, to: r, army: fit }])) setArmy(fit);
+      if (!marchProblem(g, me, [{ from, to: r, army: fit }])) setArmy(fit);
     }
   };
   const now: March | null = from !== null && to !== null && army ? { from, to, army } : null;
@@ -159,7 +172,7 @@ function ArmyMoves({ g, kind, die, onAct, onMarks }: { g: Game; kind: 'march' | 
     const lit = from === null ? starts : to === null ? ends : [to];
     onMarks({
       regions: lit.map(idOf), chosen: [...(from === null ? [] : [idOf(from)]), ...(to === null ? [] : [idOf(to)])],
-      arrows: [...done, ...(now ? [now] : [])].map((m) => [idOf(m.from), idOf(m.to)]),
+      side: sideName(me), arrows: [...done, ...(now ? [now] : [])].map((m) => [idOf(m.from), idOf(m.to)]),
       focus: from === null ? undefined : [idOf(from), ...ADJ[from]!.map(idOf)], key: `army-${kind}-${from}-${done.length}`,
       pick: (id) => { const r = at(id); if (from === null) choose(r); else aim(r); },
     });
@@ -170,10 +183,10 @@ function ArmyMoves({ g, kind, die, onAct, onMarks }: { g: Game; kind: 'march' | 
       {done.map((m, i) => <p key={i} className="done-step">{stackText(m.army)}: {regionName(m.from)} to {regionName(m.to)}</p>)}
       <p className="say">{from === null ? <>Tap the army {kind === 'attack' ? 'that attacks' : done.length ? 'that moves second' : 'that moves'}.</> : <><b>{regionName(from)}</b>{to === null ? `. Now tap ${kind === 'attack' ? 'whom it attacks' : 'where it goes'}.` : <> to <b>{regionName(to)}</b></>}</>}
         {from !== null && <button type="button" className="link" onClick={() => { setFrom(null); setTo(null); setArmy(null); }}>Other army</button>}</p>
-      {from === null && alone && <p className="hint">With a Character die: one army with a Leader or Companion.</p>}
+      {from === null && alone && <p className="hint">With a Character die: one army with {me === SH ? 'a Nazgûl or Minion' : 'a Leader or Companion'}.</p>}
       {from === null && starts.length === 0 && <p className="hint">No army can do that now.</p>}
       {all && army && <ArmyEditor all={all} value={army} onChange={(s) => setArmy(copyStack(s))} />}
-      {two && now && stackUnits(now.army) > 0 && !marchProblem(g, FP, [now]) && <button type="button" className="btn" onClick={() => { setDone([now]); setFrom(null); setTo(null); setArmy(null); }}>Move a second army too</button>}
+      {two && now && stackUnits(now.army) > 0 && !marchProblem(g, me, [now]) && <button type="button" className="btn" onClick={() => { setDone([now]); setFrom(null); setTo(null); setArmy(null); }}>Move a second army too</button>}
     </div>
   );
 }
@@ -208,24 +221,62 @@ function Travellers({ g, kind, onAct, onMarks }: { g: Game; kind: 'separate' | '
 }
 
 // ---- reinforcements ----------------------------------------------------------------------------------------------
-function Recruiting({ g, onAct, onMarks }: { g: Game; onAct: (a: Act | null) => void; onMarks: (m: Marks) => void }) {
+function Recruiting({ g, me, onAct, onMarks }: { g: Game; me: Side; onAct: (a: Act | null) => void; onMarks: (m: Marks) => void }) {
   const [list, setList] = useState<Recruit[]>([]);
   const [at_, setAt] = useState<number | null>(null);
-  const fits = (l: Recruit[]) => !problem(g, FP, { a: 'recruit', list: l });
-  const options = NATS[FP].filter((n) => atWar(g, n)).flatMap((nation) => SETTLEMENTS[nation]!.flatMap((region) => (['regular', 'elite', 'leader'] as const).map((figure) => ({ figure, nation, region }))));
+  const fits = (l: Recruit[]) => !problem(g, me, { a: 'recruit', list: l });
+  const options = NATS[me].filter((n) => atWar(g, n)).flatMap((nation) => SETTLEMENTS[nation]!.flatMap((region) => (['regular', 'elite', 'leader'] as const).map((figure) => ({ figure, nation, region }))));
   const next = options.filter((o) => fits([...list, o]));
   const regions = [...new Set(next.map((o) => o.region))];
   useLayoutEffect(() => { onAct(list.length ? { a: 'recruit', list } : null); }, [list]);
   useLayoutEffect(() => {
     onMarks({ regions: regions.map(idOf), chosen: [...list.map((x) => idOf(x.region)), ...(at_ === null ? [] : [idOf(at_)])], key: 'recruit', pick: (id) => setAt(at(id)) });
   }, [list, at_]);
-  const NAME = { regular: 'Regular', elite: 'Elite', leader: 'Leader' };
+  const NAME = { regular: 'Regular', elite: 'Elite', leader: me === SH ? 'Nazgûl' : 'Leader' };
   return (
     <div className="steps">
       <p className="hint">One Elite, or two other figures in different places.</p>
       {list.map((x, i) => <p key={i} className="done-step">{NAME[x.figure]} ({nationName(x.nation)}) in {regionName(x.region)}<button type="button" className="link" onClick={() => { setList(list.filter((_, k) => k !== i)); setAt(null); }}>Remove</button></p>)}
       {regions.length > 0 && <p className="say">{at_ === null ? 'Tap a settlement.' : <>In <b>{regionName(at_)}</b>:</>}</p>}
       {at_ !== null && <div className="choices">{next.filter((o) => o.region === at_).map((o) => <button key={o.figure} type="button" className="btn" onClick={() => { setList([...list, o]); setAt(null); }}>{NAME[o.figure]}</button>)}</div>}
+    </div>
+  );
+}
+
+// ---- the Shadow's own actions --------------------------------------------------------------------------------------
+/** Saruman, the Witch-king or the Mouth of Sauron enters the game. */
+function Arrival({ g, onAct, onMarks }: { g: Game; onAct: (a: Act | null) => void; onMarks: (m: Marks) => void }) {
+  const ready = [SARUMAN, WITCH_KING, MOUTH].filter((i) => minionRegions(g, i).length > 0);
+  const [who_, setWho] = useState<number | null>(ready.length === 1 ? ready[0]! : null), regions = who_ === null ? [] : minionRegions(g, who_);
+  const [to, setTo] = useState<number | null>(null), goal = regions.length === 1 ? regions[0]! : to;
+  useLayoutEffect(() => { onAct(who_ !== null && goal !== null ? { a: 'minion', who: who_, region: goal } : null); }, [who_, goal]);
+  useLayoutEffect(() => { onMarks({ regions: regions.map(idOf), chosen: goal === null ? [] : [idOf(goal)], key: `arrive-${who_}`, pick: (id) => setTo(at(id)) }); }, [who_, goal]);
+  return (
+    <div className="steps">
+      <div className="chips">{ready.map((i) => <button key={i} type="button" className="chip" aria-pressed={who_ === i} onClick={() => { setWho(i); setTo(null); }}>{who(i)}</button>)}</div>
+      {who_ !== null && <p className="say">{goal === null ? 'Tap where to place them.' : <>In <b>{regionName(goal)}</b></>}</p>}
+      <p className="hint">You get one more Action die from next turn.</p>
+    </div>
+  );
+}
+
+// Asked of the rules, not of the list of suggestions: that is empty when the app sees no good place to go.
+const canMove = (g: Game, me: Side, die: Face | null): boolean => me === SH && die !== null && usedAs(g, SH, die, { a: 'minions', nazgul: [] }) !== null
+  && (g.chr[WITCH_KING]! >= 0 || g.chr[MOUTH]! >= 0 || Array.from({ length: RN }, (_, r) => r).some((r) => nazgulAt(g, r) > 0));
+/** Two cards of the Free Peoples can be removed for one of your Army cards and one Character card. */
+const removable = (t: Table): number[] => [POWER_TOO_GREAT, TOM_BOMBADIL].filter((c) => onTable(t.g, FP, c));
+const ofType = (t: Table, type: 'army' | 'character'): number[] => possibleCards(t.g, t.shown, SH).filter((c) => CARDS[SH][c]!.type === type);
+const canPay = (t: Table): boolean => removable(t).length > 0 && ofType(t, 'army').length > 0 && ofType(t, 'character').length > 0;
+function Price({ t, onAct }: { t: Table; onAct: (a: Act | null, cards: number[]) => void }) {
+  const list = removable(t), [card, setCard] = useState<number | null>(list.length === 1 ? list[0]! : null), [army, setArmy] = useState<number | null>(null), [person, setPerson] = useState<number | null>(null);
+  useLayoutEffect(() => { onAct(card !== null && army !== null && person !== null ? { a: 'dispel', card } : null, army !== null && person !== null ? [army, person] : []); }, [card, army, person]);
+  return (
+    <div className="steps">
+      <div className="chips">{list.map((c) => <button key={c} type="button" className="chip" aria-pressed={card === c} onClick={() => setCard(c)}>{CARDS[FP][c]!.name}</button>)}</div>
+      <p className="say">{army === null ? 'Which Army card do you discard?' : <>Discard <b>{CARDS[SH][army]!.name}</b><button type="button" className="link" onClick={() => setArmy(null)}>Change</button></>}</p>
+      {army === null && <CardPicker key="army" side={SH} cards={ofType(t, 'army')} chosen={null} onPick={setArmy} />}
+      {army !== null && <p className="say">{person === null ? 'And which Character card?' : <>and <b>{CARDS[SH][person]!.name}</b><button type="button" className="link" onClick={() => setPerson(null)}>Change</button></>}</p>}
+      {army !== null && person === null && <CardPicker key="person" side={SH} cards={ofType(t, 'character')} chosen={null} onPick={setPerson} />}
     </div>
   );
 }

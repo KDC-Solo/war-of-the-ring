@@ -55,6 +55,7 @@
 .cell.chosen { fill: rgba(224, 150, 30, 0.55); stroke: #7a4a05; stroke-width: 3.5; }
 .arrows { pointer-events: none; } .arrows path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .arrow-back { stroke: #fff8e6; } .arrow-line { stroke: #b3261c; } .arrows .arrow-head { fill: #b3261c; stroke: #fff8e6; }
+.arrows.free .arrow-line { stroke: #2d5a88; } .arrows.free .arrow-head { fill: #2d5a88; }
 .shut-in .wall { fill: #6e6250; stroke: #fff8e6; stroke-width: 1.5; }
 .banner { stroke: #fff8e6; stroke-width: 1.3; stroke-linejoin: round; } .banner.shadow { fill: #96302a; } .banner.free { fill: #2d5a88; }
 .person circle { stroke: #fff8e6; stroke-width: 1.4; } .person.free circle { fill: #1f4468; } .person.shadow circle { fill: #4a1512; }

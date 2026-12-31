@@ -1,13 +1,14 @@
 // Find one of your real cards by name.
 
 import { useState } from 'react';
+import type { Side } from '../engine/game/board';
 import { CARDS, COMBAT, pileOf } from '../engine/game/cardlist';
 
 const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').toLowerCase();
 
-export function CardPicker({ cards, combat = false, chosen, onPick }: { cards: readonly number[]; combat?: boolean; chosen: number | null; onPick: (c: number) => void }) {
+export function CardPicker({ side, cards, combat = false, chosen, onPick }: { side: Side; cards: readonly number[]; combat?: boolean; chosen: number | null; onPick: (c: number) => void }) {
   const [q, setQ] = useState('');
-  const text = (c: number) => { const k = CARDS[0][c]!; return combat ? { main: k.combat, sub: k.name, does: COMBAT[k.combat].does } : { main: k.name, sub: pileOf(c) === 0 ? 'Character' : 'Strategy', does: k.does }; };
+  const text = (c: number) => { const k = CARDS[side][c]!; return combat ? { main: k.combat, sub: k.name, does: COMBAT[k.combat].does } : { main: k.name, sub: pileOf(c) === 0 ? 'Character' : k.type === 'army' ? 'Strategy, Army' : 'Strategy, Muster', does: k.does }; };
   const hits = cards.filter((c) => { const t = text(c); return plain(`${t.main} ${t.sub}`).includes(plain(q.trim())); }).sort((a, b) => text(a).main.localeCompare(text(b).main));
   return (
     <div className="cards">

@@ -1,0 +1,85 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const errors: string[] = [];
+test.beforeEach(async ({ page }) => {
+  errors.length = 0;
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/');
+  await page.getByRole('button', { name: /^The Shadow/ }).click();
+  for (let i = 0; i < 13; i++) await page.locator('.panel-foot .primary').click();
+});
+test.afterEach(async ({ page }) => {
+  expect(errors).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+const id = (page: Page) => page.locator('.panel-body').getAttribute('data-testid');
+const go = (page: Page) => page.locator('.panel-foot .primary').click();
+const tap = (page: Page, region: string) => page.locator(`[data-region=${region}]`).dispatchEvent('click');
+const useDie = (page: Page, name: string) => page.getByRole('group', { name: 'Your dice' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+/** Get past the other side's moves until it is my turn, rolling these dice when asked. */
+async function toMyTurn(page: Page, dice: string[]) {
+  for (let i = 0; i < 40; i++) {
+    const at = await id(page);
+    if (at === 'your-turn') return;
+    if (at === 'roll') {
+      if (await page.getByText('red Action').count()) { for (let k = 0; await page.locator('.slot').count(); k++) await page.locator('.face-keys').getByRole('button', { name: dice[k % dice.length]!, exact: true }).click(); await page.getByRole('button', { name: 'Use these' }).click(); }
+      else await page.getByRole('button', { name: 'Roll for me' }).click();
+    } else if (at === 'rival-move') await go(page);
+    else { const c = page.locator('.choices .btn').first(); if (await c.count()) await c.click(); else await page.locator('.panel-foot .btn').first().click(); }
+  }
+  throw new Error('It never became my turn');
+}
+
+test('starts as the Shadow, hunts, and sees the Free Peoples move', async ({ page }) => {
+  await expect(page.getByTestId('ready')).toContainText('You play the Shadow');
+  await go(page);
+  await expect(page.locator('.panel-body h1')).toHaveText('How many dice do you set aside to hunt?');
+  await expect(page.getByText('Draw 1 Character card.')).toBeVisible();
+  await page.locator('.choices .btn', { hasText: '1' }).first().click();
+  await expect(page.getByText('6 red Action dice')).toBeVisible();
+  await toMyTurn(page, ['Character', 'Army', 'Muster', 'Muster', 'Event', 'Muster/Army']);
+  await expect(page.getByTestId('score')).toContainText('Their points');
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByTestId('history').getByRole('button', { name: 'Free Peoples', exact: true })).toBeVisible();
+});
+
+test('goes to war, brings Saruman and flies the Nazgûl', async ({ page }) => {
+  await go(page);
+  const dice = ['Muster', 'Muster', 'Character', 'Muster', 'Character', 'Muster', 'Army'];
+  await toMyTurn(page, dice);
+  await useDie(page, 'Muster');
+  await page.getByRole('button', { name: 'Move a nation towards war' }).click();
+  await page.getByRole('button', { name: 'Isengard' }).click();
+  await go(page);
+  await toMyTurn(page, dice);
+  await useDie(page, 'Muster');
+  await page.getByRole('button', { name: 'Bring in a Minion' }).click();
+  await page.getByRole('button', { name: 'Place in Orthanc' }).click();
+  await expect(page.locator('[data-piece=orthanc] .person')).toHaveCount(1);
+  await toMyTurn(page, dice);
+  await useDie(page, 'Character');
+  await page.getByRole('button', { name: 'Move Nazgûl and Minions' }).click();
+  await page.getByRole('button', { name: /1 Nazgûl.*Minas Morgul/s }).click();
+  await tap(page, 'rivendell');
+  await expect(page.getByRole('status')).toContainText('cannot enter a Stronghold');
+  await tap(page, 'fords_of_bruinen');
+  await page.getByRole('button', { name: /1 Nazgûl.*Morannon/s }).click();
+  await tap(page, 'trollshaws');
+  await expect(page.locator('.arrow-line')).toHaveCount(2);
+  await go(page);
+  await expect(page.locator('[data-piece=fords_of_bruinen] .army')).toHaveCount(1);
+  await expect(page.locator('[data-piece=trollshaws] .army')).toHaveCount(1);
+});
+
+test('the Nazgûl can fly from the very first turn', async ({ page }) => {
+  await go(page);
+  await toMyTurn(page, ['Character']);
+  const kind = page.getByRole('button', { name: 'Move Nazgûl and Minions' });
+  if (!(await kind.count())) await useDie(page, 'Character');
+  await kind.click();
+  await page.getByRole('button', { name: /1 Nazgûl.*Minas Morgul/s }).click();
+  await tap(page, 'trollshaws');
+  await go(page);
+  await expect(page.locator('[data-piece=trollshaws] .army')).toHaveCount(1);
+});

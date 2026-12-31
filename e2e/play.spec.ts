@@ -25,7 +25,7 @@ async function toMyTurn(page: Page, dice: string[] = ['Character', 'Muster', 'Wi
     if (id === 'roll') {
       if (await page.getByText('blue Action').count()) { for (const d of dice) await page.locator('.face-keys').getByRole('button', { name: d, exact: true }).click(); await page.getByRole('button', { name: 'Use these' }).click(); }
       else await page.getByRole('button', { name: 'Roll for me' }).click();
-    } else if (id === 'shadow-move') await go(page);
+    } else if (id === 'rival-move') await go(page);
     else await answer(page);
   }
   throw new Error('It never became my turn');
@@ -73,12 +73,12 @@ test('shows the Shadow’s move and what to change on the board, and survives a 
   await page.getByRole('button', { name: 'Draw an Event card' }).click();
   await page.getByRole('button', { name: 'Strategy deck' }).click();
   await go(page);
-  await expect(page.getByTestId('shadow-move')).toBeVisible();
+  await expect(page.getByTestId('rival-move')).toBeVisible();
   const title = await body(page).locator('h1').innerText();
   await page.reload();
   await expect(body(page).locator('h1')).toHaveText(title);
   await go(page);
-  await expect(page.getByTestId('shadow-move').getByRole('heading', { name: title })).toHaveCount(0);
+  await expect(page.getByTestId('rival-move').getByRole('heading', { name: title })).toHaveCount(0);
 });
 
 test('moves an army by tapping the map', async ({ page }) => {
@@ -127,7 +127,7 @@ test('plays several turns to the end of the list without a hitch', async ({ page
       await (await move.count() ? move.first() : page.getByRole('button', { name: 'Set the die aside' })).click();
       await go(page);
     } else if (id === 'roll') await page.getByRole('button', { name: 'Roll for me' }).click();
-    else if (id === 'shadow-move') await go(page);
+    else if (id === 'rival-move') await go(page);
     else await answer(page);
   }
   await expect(body(page)).toBeVisible();

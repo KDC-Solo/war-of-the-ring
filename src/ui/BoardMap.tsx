@@ -21,8 +21,11 @@ export interface Marks {
   /** Regions already chosen, and moves drawn as arrows. */
   chosen?: string[];
   arrows?: [string, string][];
-  /** The lit regions are answers: tapping one gives it. */
+  /** The lit regions are answers: tapping one gives it. With `anywhere`, so does any other region. */
   pick?: (id: string) => void;
+  anywhere?: boolean;
+  /** Whose moves the arrows are. */
+  side?: 'free' | 'shadow';
 }
 
 export type Army = Partial<Record<Nation, Figures>>;
@@ -282,7 +285,7 @@ export function BoardMap({
             })}
           </g>
           {marks?.arrows && (
-            <g className="arrows">
+            <g className={`arrows ${marks.side ?? 'shadow'}`}>
               {marks.arrows.map(([a, b], i) => <Arrow key={i} from={spot(a)} to={spot(b)} scale={ps} />)}
             </g>
           )}

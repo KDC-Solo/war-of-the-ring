@@ -95,9 +95,28 @@ const WHY_FREE: Partial<Record<Feature, string>> = {
   freeSteps: 'It brings a nation closer to war.', freeActive: 'It wakes a nation.', freeWar: 'A nation At War can fight and grow.',
   aragorn: 'It gives you another die every turn.', gandalfWhite: 'It gives you another die every turn.', freeHand: 'It gives you another card.', shadowTable: 'That card is hurting you.',
 };
-/** The main thing a side gained from what it did. */
-export function reason(from: Game, to: Game, side: Side = SH): string | null {
-  const WHY = side === SH ? WHY_DARK : WHY_FREE, sign = side === SH ? 1 : -1;
+/** Advice to a person who plays the Shadow. */
+const HELP_DARK: Partial<Record<Feature, string>> = {
+  race: 'It helps to stop the Ring-bearers in time.', revealed: 'A revealed Fellowship cannot move.', stalker: 'Nazgûl near the Ring-bearers help the Hunt.', huntDice: 'It makes the Hunt more dangerous.',
+  vp: 'It takes ground from the Free Peoples.', threat: 'It brings your armies closer to their cities.', grip: 'It gets you ready to strike.', siege: 'It begins a siege.',
+  freeVp: 'It wins back your own land.', freeThreat: 'It guards your Strongholds.', freeGrip: 'It protects a Stronghold in danger.',
+  shadowRegular: 'It builds up your armies.', shadowElite: 'It builds up your armies.', nazgul: 'It gives you more Nazgûl.', freeRegular: 'It wears down their armies for good.', freeElite: 'It wears down their armies for good.', freeLeader: 'It wears down their armies for good.',
+  isengard: 'It gets Isengard ready for war.', sauron: 'It gets Sauron ready for war.', southrons: 'It gets the Southrons ready for war.', shadowWar: 'It gets a nation ready for war.',
+  saruman: 'It gives you another die every turn.', witchKing: 'It gives you another die every turn.', mouth: 'It gives you another die every turn.', shadowHand: 'It gives you another card.', shadowTable: 'A threat for later.', shadowTiles: 'It makes Mordor more dangerous.', freeTable: 'That card is in your way.',
+};
+/** What the Free Peoples were after, told to a person who plays the Shadow. */
+const RIVAL_FREE: Partial<Record<Feature, string>> = {
+  race: 'They want to win the race to Mount Doom.', revealed: 'They want the Fellowship out of sight.', stalker: 'They want your Nazgûl away from the Ring-bearers.',
+  vp: 'They are saving their lands.', threat: 'They are guarding their cities.', grip: 'They are protecting a place in danger.', siege: 'They want to break a siege.',
+  freeVp: 'They are taking your lands.', freeThreat: 'They are closing in on your Strongholds.', freeGrip: 'They are about to strike.',
+  shadowRegular: 'They are wearing down your armies.', shadowElite: 'They are wearing down your armies.', nazgul: 'They are hunting your Nazgûl.',
+  freeRegular: 'They are building up their armies.', freeElite: 'They are building up their armies.', freeLeader: 'They are building up their armies.',
+  freeSteps: 'They are getting ready for war.', freeActive: 'They are waking a nation.', freeWar: 'They are getting ready for war.',
+  aragorn: 'They gain another die.', gandalfWhite: 'They gain another die.', freeHand: 'They want more choices.', shadowTable: 'Your card was in their way.', freeTiles: 'They are getting ready for Mordor.',
+};
+/** The main thing a side gained from what it did, told to the person playing `me`: advice, or a rival's reason. */
+export function reason(from: Game, to: Game, side: Side = SH, me: Side = FP): string | null {
+  const WHY = side === me ? (side === SH ? HELP_DARK : WHY_FREE) : side === SH ? WHY_DARK : RIVAL_FREE, sign = side === SH ? 1 : -1;
   const w = pack(MINDS[side].weights).map((x) => x * sign), h = MINDS[side].habits, a = features(from, h).slice(), b = features(to, h);
   // Nearly everything helps in the race, so name that only when there is nothing plainer to say.
   let best = 0.4, at = -1;
@@ -112,7 +131,7 @@ export type Change =
   | { c: 'say'; icon: 'war' | 'flag' | 'ring' | 'person' | 'card' | 'eye'; text: string; region?: number };
 
 const BOX = ['the top box', 'the second box', 'the third box', 'At War'];
-export function changes(a: Game, b: Game): Change[] {
+export function changes(a: Game, b: Game, me: Side = FP): Change[] {
   const out: Change[] = [];
   const say = (icon: Extract<Change, { c: 'say' }>['icon'], text: string, region?: number) => out.push({ c: 'say', icon, text, ...(region !== undefined ? { region } : {}) });
   for (let r = 0; r < RN; r++) {
@@ -144,12 +163,13 @@ export function changes(a: Game, b: Game): Change[] {
     else if (a.chr[i] === IN_FELLOWSHIP) say('person', `${who(i)} leaves the Fellowship.`, b.chr[i]!);
   }
   if (a.guide !== b.guide) say('person', `${who(b.guide)} is now the Guide.`);
-  if (a.huntSh !== b.huntSh || a.huntFp !== b.huntFp) say('eye', `Hunt Box: ${count(b.huntSh, 'Shadow die', 'Shadow dice')}${b.huntFp ? ` and ${b.huntFp} of yours` : ''}.`);
-  for (const p of [0, 1] as const) { const k = a.piles[FP][p].length - b.piles[FP][p].length; if (k > 0) say('card', `Draw ${count(k, `${p === 0 ? 'Character' : 'Strategy'} card`)}.`); }
-  for (const c of b.table[SH]) if (!a.table[SH].includes(c)) say('card', `The Shadow’s ${CARDS[SH][c]!.name} stays in play. ${CARDS[SH][c]!.does}`);
-  for (const c of a.table[SH]) if (!b.table[SH].includes(c)) say('card', `The Shadow’s ${CARDS[SH][c]!.name} is gone.`);
-  for (const c of a.table[FP]) if (!b.table[FP].includes(c)) say('card', `Take ${CARDS[FP][c]!.name} off the table.`);
-  if (b.rings[FP] !== a.rings[FP]) say('ring', `You have ${count(b.rings[FP], 'Elven Ring')} left.`);
+  if (a.huntSh !== b.huntSh || a.huntFp !== b.huntFp) say('eye', `Hunt Box: ${count(b.huntSh, me === SH ? 'die of yours' : 'Shadow die', me === SH ? 'dice of yours' : 'Shadow dice')}${b.huntFp ? ` and ${b.huntFp} ${me === SH ? 'of the Free Peoples' : 'of yours'}` : ''}.`);
+  for (const p of [0, 1] as const) { const k = a.piles[me][p].length - b.piles[me][p].length; if (k > 0) say('card', `Draw ${count(k, `${p === 0 ? 'Character' : 'Strategy'} card`)}.`); }
+  const them = me === FP ? SH : FP, theirs = them === SH ? 'The Shadow’s' : 'The Free Peoples’';
+  for (const c of b.table[them]) if (!a.table[them].includes(c)) say('card', `${theirs} ${CARDS[them][c]!.name} stays in play. ${CARDS[them][c]!.does}`);
+  for (const c of a.table[them]) if (!b.table[them].includes(c)) say('card', `${theirs} ${CARDS[them][c]!.name} is gone.`);
+  for (const c of a.table[me]) if (!b.table[me].includes(c)) say('card', `Take ${CARDS[me][c]!.name} off the table.`);
+  if (b.rings[me] !== a.rings[me]) say('ring', `You have ${count(b.rings[me], 'Elven Ring')}${me === FP ? ' left' : ''}.`);
   return out;
 }
 
@@ -159,31 +179,39 @@ export const tileText = (i: number): string => {
   const t = TILES[i]!;
   return `${t.value === 'eye' ? 'Eye' : t.value === 'die' ? 'a die roll' : t.value}${t.reveal ? ', reveals the Fellowship' : ''}${t.stop ? ', stops it' : ''}`;
 };
-export function items(news: readonly News[]): Item[] {
-  const out: Item[] = [];
+export function items(news: readonly News[], me: Side = FP): Item[] {
+  const out: Item[] = [], them = me === FP ? SH : FP, They = them === SH ? 'The Shadow' : 'The Free Peoples', s = them === SH ? 's' : '';
+  const name_ = (side: Side) => (side === me ? 'You' : They);
   for (const x of news) switch (x.n) {
     case 'turn': out.push({ side: -1, text: `Turn ${x.turn}`, big: true }); break;
     case 'choice': break; // told apart, with the map
-    case 'rolled': out.push({ side: x.side, text: x.side === SH ? 'The Shadow rolls its Action dice' : 'Your Action dice', faces: x.dice }); break;
+    case 'rolled': out.push({ side: x.side, text: x.side === me ? 'Your Action dice' : `${They} roll${s} ${them === SH ? 'its' : 'their'} Action dice`, faces: x.dice }); break;
     case 'dice': {
-      const why = { battle: 'attack roll', reroll: 'Leader re-roll', combat_card: 'Combat card attack', hunt: 'hunts the Fellowship', hunt_reroll: 'hunts again', tile: 'rolls for the tile', event: 'rolls for the card' }[x.q.why];
-      out.push({ side: x.q.side, text: `${x.q.side === SH ? 'The Shadow' : 'You'}: ${why}`, dice: x.dice });
+      const why = { battle: 'attack roll', reroll: 'Leader re-roll', combat_card: 'Combat card attack', hunt: x.q.side === me ? 'hunt the Fellowship' : 'hunts the Fellowship', hunt_reroll: x.q.side === me ? 'hunt again' : 'hunts again', tile: 'rolls for the tile', event: 'roll for the card' }[x.q.why];
+      out.push({ side: x.q.side, text: x.q.why === 'tile' ? 'A die for the tile' : `${name_(x.q.side)}: ${why}`, dice: x.dice });
       break;
     }
     case 'tile': out.push({ side: SH, text: `Hunt tile: ${tileText(x.tile)}` }); break;
     case 'companion': out.push({ side: SH, text: `The lot falls on ${who(x.who)}.` }); break;
-    case 'stolen': out.push({ side: SH, text: 'You lose a random Character card: shuffle yours and discard one.' }); break;
-    case 'cards': for (const s of [FP, SH] as const) { const c = x.cards[s]; if (c >= 0) { const k = CARDS[s][c]!; out.push({ side: s, text: `${s === SH ? 'The Shadow plays' : 'You play'} ${k.combat} (${k.name})` }); } } break;
+    case 'stolen': out.push({ side: SH, text: me === FP ? 'You lose a random Character card: shuffle yours and discard one.' : 'The Free Peoples lose a random Character card.' }); break;
+    case 'cards': for (const side of [FP, SH] as const) { const c = x.cards[side]; if (c >= 0) { const k = CARDS[side][c]!; out.push({ side, text: `${side === me ? 'You play' : `${They} play${s}`} ${k.combat} (${k.name})` }); } } break;
     case 'pick': {
-      const { q, a } = x;
-      if (q.side !== SH) break;
-      if (q.why === 'hunt_dice') out.push({ side: SH, text: `The Shadow sets aside ${count(a as number, 'die', 'dice')} to hunt.` });
-      else if (q.why === 'use_table_card' && a === true) out.push({ side: SH, text: `The Shadow uses ${CARDS[SH][q.about as number]!.name}.` });
-      else if (q.why === 'press_on') out.push({ side: SH, text: a ? 'The Shadow presses on.' : 'The Shadow stops the attack.' });
-      else if (q.why === 'into_siege') out.push({ side: SH, text: a ? 'The defenders fall back into the Stronghold.' : 'The defenders fight in the field.' });
-      else if (q.why === 'retreat') out.push({ side: SH, text: (a as number) >= 0 ? `The Shadow retreats to ${regionName(a as number)}.` : 'The Shadow holds its ground.' });
-      else if (q.why === 'advance') { const k = stackUnits(a as Stack); out.push({ side: SH, text: k ? `${count(k, 'Shadow unit')} move in.` : 'The Shadow stays where it is.' }); }
-      else if (q.why === 'strip_card' && (a as number) >= 0) out.push({ side: SH, text: `The Shadow removes ${CARDS[FP][a as number]!.name}.` });
+      const { q, a } = x, say = (text: string) => out.push({ side: q.side, text });
+      if (q.side === me) break;
+      if (q.why === 'hunt_dice') say(`The Shadow sets aside ${count(a as number, 'die', 'dice')} to hunt.`);
+      else if (q.why === 'use_table_card' && a === true) say(`${They} use${s} ${CARDS[q.side][q.about as number]!.name}.`);
+      else if (q.why === 'hunt_card' && (a as number) >= 0) say(`They use ${CARDS[FP][a as number]!.name}.`);
+      else if (q.why === 'press_on') say(a ? `${They} press${them === SH ? 'es' : ''} on.` : `${They} stop${s} the attack.`);
+      else if (q.why === 'into_siege') say(a ? 'The defenders fall back into the Stronghold.' : 'The defenders fight in the field.');
+      else if (q.why === 'retreat') say((a as number) >= 0 ? `${They} retreat${s} to ${regionName(a as number)}.` : `${They} hold${s} ${them === SH ? 'its' : 'their'} ground.`);
+      else if (q.why === 'advance') { const k = stackUnits(a as Stack); say(k ? `${count(k, them === SH ? 'Shadow unit' : 'Free Peoples unit')} move${k === 1 ? 's' : ''} in.` : `${They} stay${s} where ${them === SH ? 'it is' : 'they are'}.`); }
+      else if (q.why === 'strip_card' && (a as number) >= 0) say(`The Shadow removes ${CARDS[FP][a as number]!.name}.`);
+      else if (q.why === 'declare' && (a as number) >= 0) say(`The Fellowship is declared in ${regionName(a as number)}.`);
+      else if (q.why === 'enter_mordor' && a === true) say('The Fellowship enters Mordor.');
+      else if (q.why === 'revealed_at') say(`The Fellowship is found in ${regionName((a as { to: number }).to)}.`);
+      else if (q.why === 'hunt_casualty') say(a === 'ring' ? 'The Ring-bearers use the Ring.' : a === 'guide' ? 'The Guide takes the blow.' : 'A Companion takes the blow, by lot.');
+      else if (q.why === 'guide_ability' && a === true) say(`${who((q.about as { guide: number }).guide)} softens the blow.`);
+      else if (q.why === 'white_rider' && a === true) say('Gandalf the White silences the Nazgûl.');
       break;
     }
   }

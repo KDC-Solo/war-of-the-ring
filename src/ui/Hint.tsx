@@ -1,7 +1,6 @@
 // The adviser: what the app's own Free Peoples player would do here. Only when asked.
 
 import { useLayoutEffect, useState, type ReactNode } from 'react';
-import { FP } from '../engine/game/board';
 import { describeChoice, idOf } from '../engine/game/describe';
 import type { Choice } from '../engine/game/actions';
 import type { Hint as Advice, Table } from '../engine/game/table';
@@ -15,8 +14,8 @@ export function Hint({ t, beat, say, onUse, onMarks }: { t: Table; beat: number;
     const h = t.hint();
     setHint(h);
     if (!h || !onMarks) return;
-    const d = describeChoice(FP, h.answer as Choice);
-    onMarks({ regions: [...new Set([...d.from, ...d.to])].map(idOf), arrows: d.arrows.map(([a, b]) => [idOf(a), idOf(b)]), key: `hint-${beat}`, ...(d.from.length + d.to.length ? {} : { focus: [] }) });
+    const d = describeChoice(t.me, h.answer as Choice);
+    onMarks({ regions: [...new Set([...d.from, ...d.to])].map(idOf), arrows: d.arrows.map(([a, b]) => [idOf(a), idOf(b)]), side: t.me === 0 ? 'free' : 'shadow', key: `hint-${beat}`, ...(d.from.length + d.to.length ? {} : { focus: [] }) });
   };
   if (!hint) return <button type="button" className="btn with-icon hint-btn" onClick={ask}><Icon name="bulb" />Suggest a move</button>;
   return (

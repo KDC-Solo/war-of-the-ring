@@ -14,7 +14,7 @@ function person(t: Table, luck: Game, undos = 0): void {
   const any = <T,>(l: readonly T[]) => l[Math.floor(random(luck) * l.length)]!;
   const s = t.stop;
   if (undos && t.canUndo && random(luck) < undos) return t.undo();
-  if (s.type === 'shadow') return t.answer(null);
+  if (s.type === 'rival') return t.answer(null);
   if (s.type === 'dice') return t.rollForMe();
   if (s.type !== 'pick') return;
   const q = s.q;
@@ -45,7 +45,7 @@ describe('a game at the table', () => {
         person(t, luck);
       }
       expect(t.g.turn).toBeGreaterThan(5);
-      expect([...kinds]).toEqual(expect.arrayContaining(['action', 'shadow', 'dice', 'declare']));
+      expect([...kinds]).toEqual(expect.arrayContaining(['action', 'rival', 'dice', 'declare']));
     }
   }, 60000);
   it('comes back the same after a reload, at any moment', () => {
@@ -59,7 +59,7 @@ describe('a game at the table', () => {
       expect(again.news).toEqual(t.news);
       expect(again.before).toEqual(t.before);
       // And it goes on the same way.
-      if (t.stop.type === 'shadow' || t.stop.type === 'dice') {
+      if (t.stop.type === 'rival' || t.stop.type === 'dice') {
         const one = new Table(json(t), FAST), two = new Table(json(t), FAST);
         for (const x of [one, two]) if (x.stop.type === 'dice') x.rollForMe(); else x.answer(null);
         expect(one.g).toEqual(two.g);
@@ -164,3 +164,62 @@ it('suggests legal moves without touching the game or naming cards it cannot kno
   }
   expect(asked).toBeGreaterThan(20);
 }, 60000);
+
+describe('a person playing the Shadow', () => {
+  const SH = 1;
+  /** Someone at the table with the red cards. */
+  const dark = (t: Table, luck: Game): void => {
+    const any = <T,>(l: readonly T[]) => l[Math.floor(random(luck) * l.length)]!, s = t.stop;
+    if (s.type === 'rival') return t.answer(null);
+    if (s.type === 'dice') { expect(s.q.side).toBe(SH); return t.rollForMe(); }
+    if (s.type !== 'pick') return;
+    const q = s.q;
+    expect(q.side).toBe(SH);
+    if (q.why === 'action') {
+      const cards = possibleCards(t.g, t.shown, SH).filter((c) => !cardProblem(t.g, SH, c));
+      if (cards.length && t.g.dice[SH].includes('event') && random(luck) < 0.8) { const card = any(cards); return t.answer({ do: 'die', die: 'event', act: { a: 'card', card } }, card); }
+      const bold = (q.options as Choice[]).filter((c) => c.do === 'die' && ['attack', 'minion', 'minions', 'diplomacy', 'march'].includes(c.act.a));
+      return t.answer(bold.length && random(luck) < 0.8 ? any(bold) : any(q.options));
+    }
+    if (q.why === 'combat_card') {
+      const real = possibleCards(t.g, t.shown, SH).filter((c) => (q.options as number[]).includes(c));
+      if (real.length && random(luck) < 0.5) { const c = any(real); return t.answer(c, c); }
+      return t.answer(-1);
+    }
+    t.answer(random(luck) < 0.5 ? quick(q, t.g) : any(q.options));
+  };
+  it('meets each of the three opponents, in legal games told in words', () => {
+    const styles = new Set<string>();
+    for (const seed of [8, 16, 24, 32]) {
+      const t = new Table({ v: 1, seed, turns: [], me: SH }, FAST), luck = structuredClone(t.g);
+      styles.add(t.style.name);
+      for (let i = 0; i < 500 && t.stop.type !== 'over' && t.g.turn < 12; i++) { if (t.stop.type === 'pick' && t.stop.q.why === 'action') check(t.g); dark(t, luck); }
+      expect(t.g.turn).toBeGreaterThan(3);
+      for (const x of t.history) expect(`${x.title}${x.lines.join('')}${x.why ?? ''}${JSON.stringify(x.items)}`).not.toMatch(/undefined|NaN|\[object/);
+      expect(JSON.stringify(t.history)).not.toContain('The Shadow presses on');
+    }
+    expect(styles.size).toBe(3);
+  }, 60000);
+  it('is saved, taken back and advised like the other side', () => {
+    const t = new Table({ v: 1, seed: 8, turns: [], me: SH }, FAST), luck = structuredClone(t.g);
+    for (let i = 0; i < 90 && t.stop.type !== 'over'; i++) {
+      dark(t, luck);
+      if (i % 9) continue;
+      const again = new Table(json(t), FAST);
+      expect(again.g).toEqual(t.g); expect(again.stop).toEqual(t.stop); expect(again.history).toEqual(t.history);
+      const h = t.hint();
+      if (h && t.stop.type === 'pick' && t.stop.q.why === 'action') expect(choiceProblem(t.g, SH, h.answer as Choice)).toBeNull();
+    }
+    const before = structuredClone(t.g); dark(t, luck); t.undo();
+    expect(t.g).toEqual(before);
+  }, 60000);
+  it('never lets the app see the red cards: a real card appears only when shown', () => {
+    const t = new Table({ v: 1, seed: 8, turns: [], me: SH }, FAST), luck = structuredClone(t.g);
+    while (!(t.stop.type === 'pick' && t.stop.q.why === 'action')) dark(t, luck);
+    const real = 11; // Morgul Wound, wherever the app had put it
+    t.g.dice[SH] = ['event', 'event']; t.g.hidden = false;
+    t.answer({ do: 'die', die: 'event', act: { a: 'card', card: real } }, real);
+    expect(t.shown.has(real)).toBe(true);
+    expect(possibleCards(t.g, t.shown, SH)).not.toContain(real);
+  });
+});

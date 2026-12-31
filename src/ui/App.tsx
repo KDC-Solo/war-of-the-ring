@@ -57,7 +57,7 @@ export function App() {
 
   const select = (id: string | null) => {
     // While something is being asked, the lit regions are the answers.
-    if (id && marks?.pick && !past && !found && marks.regions.includes(id)) { setSelected(null); return marks.pick(id); }
+    if (id && marks?.pick && !past && !found && (marks.anywhere || marks.regions.includes(id))) { setSelected(null); return marks.pick(id); }
     const placed = id && placeByTap(s, marks, id);
     if (placed) return commit(placed);
     setFound(null);
@@ -93,13 +93,13 @@ export function App() {
           <Icon name={folded ? 'up' : 'down'} size={18} />{folded && (s.stage === 'setup' && !play.table ? 'Back to setup' : 'Back to the game')}
         </button>
         {/* A game in progress comes first: it may have come from a file, on a device that never did the setup. */}
-        {play.table ? <PlayFlow play={play} onMarks={setMarks} sitting={sitting} onGuide={setGuide} /> : s.stage === 'setup' ? <SetupFlow game={game} onMarks={setMarks} /> : <Begin onStart={play.start} />}
+        {play.table ? <PlayFlow play={play} onMarks={setMarks} sitting={sitting} onGuide={setGuide} /> : s.stage === 'setup' ? <SetupFlow game={game} onMarks={setMarks} /> : <Begin side={s.side ?? 'free'} onStart={play.start} />}
       </aside>
       {selected && <RegionCard id={selected} state={view} onClose={close} onGo={goTo} />}
       {sheet === 'find' && <FindSheet onClose={() => setSheet(null)} onPick={goTo} />}
-      {sheet === 'history' && play.table && <HistorySheet history={play.table.history} onClose={() => setSheet(null)} onShow={(m, title) => { close(); setPast({ marks: m, title }); setSheet(null); }} />}
-      {guide !== null && <GuideSheet chapter={guide} onClose={() => setGuide(null)} />}
-      {sitting.away !== null && guide === null && play.table && play.table.stop.type !== 'over' && <Welcome g={play.table.g} away={sitting.away} onGuide={() => { sitting.welcomed(); setGuide(''); }} onClose={sitting.welcomed} />}
+      {sheet === 'history' && play.table && <HistorySheet me={play.table.me} history={play.table.history} onClose={() => setSheet(null)} onShow={(m, title) => { close(); setPast({ marks: m, title }); setSheet(null); }} />}
+      {guide !== null && <GuideSheet me={play.table ? play.table.me : s.side === 'shadow' ? 1 : 0} chapter={guide} onClose={() => setGuide(null)} />}
+      {sitting.away !== null && guide === null && play.table && play.table.stop.type !== 'over' && <Welcome me={play.table.me} g={play.table.g} away={sitting.away} onGuide={() => { sitting.welcomed(); setGuide(''); }} onClose={sitting.welcomed} />}
       {sheet === 'menu' && <MenuSheet play={play} settings={{ theme, flip, text, awake, sitting }} screen={screen} onClose={() => setSheet(null)} onNew={() => { close(); play.end(); game.restart(); setSheet(null); }} />}
     </div>
   );

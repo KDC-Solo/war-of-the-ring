@@ -1,7 +1,7 @@
 // How to play, told briefly in our own words. Page numbers are those of the rulebook in the box (Second Edition).
 
 export interface Chapter { id: string; title: string; icon: string; points: { text: string; page?: number }[] }
-export const CHAPTERS: Chapter[] = [
+const FREE: Chapter[] = [
   { id: 'win', title: 'How each side wins', icon: 'M7 4h10v5a5 5 0 0 1-10 0ZM7 6H3.5c0 3 1.5 5 4 5M17 6h3.5c0 3-1.5 5-4 5M12 14v4M8 20.5h8', points: [
     { text: 'You win at once if the Ring-bearers reach the Crack of Doom with less than 12 Corruption.', page: 44 },
     { text: 'You also win if you hold 4 points of the Shadow’s cities and Strongholds when a turn ends.', page: 44 },
@@ -63,8 +63,54 @@ export const CHAPTERS: Chapter[] = [
     { text: 'Wake Gondor and Rohan before the Shadow reaches them.' },
   ] },
 ];
+/** The chapters that read differently when you play the Shadow. */
+const DARK: Record<string, Pick<Chapter, 'title' | 'points'>> = {
+  win: { title: 'How each side wins', points: [
+    { text: 'You win at once when the Ring-bearers reach 12 Corruption.', page: 44 },
+    { text: 'You also win with 10 points of the Free Peoples’ cities and Strongholds when a turn ends. A city is worth 1, a Stronghold 2.', page: 44 },
+    { text: 'The Free Peoples win at once if the Ring-bearers reach the Crack of Doom first.', page: 44 },
+    { text: 'They also win with 4 points of your cities and Strongholds when a turn ends. Never leave those empty.', page: 44 },
+  ] },
+  turn: { title: 'A turn', points: [
+    { text: 'Take your dice back and draw one card from each of your two decks. Hold six cards at most.', page: 18 },
+    { text: 'After the Fellowship Phase you may set dice aside to hunt: at most one for each Companion still with the Ring-bearers. One is always allowed.', page: 19 },
+    { text: 'Roll the rest. Every Eye joins the Hunt.', page: 19 },
+    { text: 'Take turns using one die each. The Free Peoples go first. Later you act alone: you have more dice.', page: 19 },
+  ] },
+  dice: { title: 'What each die does', points: [
+    { text: 'Character (sword): fly your Nazgûl and move your Minions, or move or attack with one army that has a Nazgûl or Minion.', page: 20 },
+    { text: 'Army (banner): move two armies, or attack with one.', page: 20 },
+    { text: 'Muster (helmet): bring in figures of a nation At War, move a nation towards war, or bring in a Minion.', page: 20 },
+    { text: 'Event (palantír): draw a card, or play any card. Other dice can play cards of their own kind.', page: 21 },
+    { text: 'Eye: goes to the Hunt Box at once.', page: 21 },
+    { text: 'Each Elven Ring the Free Peoples use comes to you. Once a turn you may use one to change a die.', page: 21 },
+  ] },
+  fellowship: { title: 'The Fellowship', points: [
+    { text: 'The figure shows where the Fellowship was last seen. The counter shows how many steps it has gone since.', page: 38 },
+    { text: 'Once revealed, it cannot move until it hides, and that costs a die.', page: 38 },
+    { text: 'Nazgûl, an army or a Stronghold of yours where the Ring-bearers were last seen each let you roll a Hunt die again.', page: 41 },
+  ] },
+  hunt: { title: 'The Hunt', points: [
+    { text: 'When the Fellowship moves, roll one die for each die in the Hunt Box, five at most. A 6 finds it. Each earlier move that turn makes it 1 easier.', page: 41 },
+    { text: 'Found: a tile is drawn. Its number is the damage. An Eye counts your successful dice.', page: 41 },
+    { text: 'The damage becomes Corruption, or kills a Companion.', page: 42 },
+    { text: 'Losing Companions limits how many dice you may set aside, but leaves the Ring-bearers unprotected.', page: 19 },
+  ] },
+  mordor: { title: 'Into Mordor', points: [
+    { text: 'From Morannon or Minas Morgul the Ring-bearers may enter Mordor. Five steps remain.', page: 43 },
+    { text: 'There every step draws a tile, without a roll. An Eye counts every die in the Hunt Box, so fill it.', page: 43 },
+    { text: 'Your red tiles can stop them. A turn without moving or hiding costs them 1 Corruption.', page: 43 },
+  ] },
+  dicehints: { title: 'Good habits', points: [
+    { text: 'Get your nations to war early: only then can they attack and grow.' },
+    { text: 'Bring in Saruman, the Witch-king and the Mouth of Sauron: each gives you one more die every turn.' },
+    { text: 'Lost Shadow units come back as reinforcements. Theirs never do, so an even trade is good for you.' },
+    { text: 'Besiege a Stronghold with plenty of units, and keep guards at home.' },
+  ] },
+};
+export const chapters = (me: 0 | 1): Chapter[] => (me === 0 ? FREE : FREE.map((c) => ({ ...c, ...DARK[c.id] })));
 /** Which chapter helps with what is being asked. */
 export const TOPIC: Record<string, string> = {
   action: 'dice', action_dice: 'turn', declare: 'fellowship', revealed_at: 'fellowship', hunt_casualty: 'hunt', guide_ability: 'hunt', hunt_card: 'hunt', enter_mordor: 'mordor',
-  combat_card: 'battle', battle: 'battle', reroll: 'battle', casualty: 'battle', press_on: 'battle', retreat: 'battle', advance: 'battle', into_siege: 'siege', shadow: 'turn',
+  hunt_dice: 'hunt', hunt: 'hunt', hunt_reroll: 'hunt', rival: 'turn', combat_card: 'battle', battle: 'battle', reroll: 'battle', casualty: 'battle', press_on: 'battle', retreat: 'battle', advance: 'battle', into_siege: 'siege',
 };
