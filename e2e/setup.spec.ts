@@ -67,10 +67,13 @@ test('finds a region and shows its open and blocked borders', async ({ page }) =
 });
 
 test('dragging and zooming the map never selects a region', async ({ page }) => {
-  await still(page);
   const map = page.getByTestId('map');
   const b = (await map.boundingBox())!;
   const scale = async () => Number(await map.getAttribute('data-scale'));
+  // How large the whole map (1116 by 890) is drawn in this window.
+  const whole = Math.min(b.width / 1116, b.height / 890);
+  // The first step glides to Rivendell. Measure once it is there.
+  await expect.poll(scale).toBeGreaterThan(whole * 1.1);
   const from = await scale();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
   await page.mouse.down();
@@ -78,10 +81,10 @@ test('dragging and zooming the map never selects a region', async ({ page }) => 
   await page.mouse.up();
   await expect(page.getByTestId('region-card')).toBeHidden();
   await page.getByRole('button', { name: 'Zoom in' }).click();
-  expect(await scale()).toBeGreaterThan(from);
+  await expect.poll(scale).toBeGreaterThan(from);
   await page.getByRole('button', { name: 'Show the whole map' }).click();
-  await still(page);
-  expect(await scale()).toBeLessThan(from);
+  // The map glides there; a slow machine takes longer.
+  await expect.poll(scale).toBeCloseTo(whole, 2);
 });
 
 test('two fingers zoom the map', async ({ page, isMobile }) => {
@@ -97,7 +100,7 @@ test('two fingers zoom the map', async ({ page, isMobile }) => {
   await touch('touchStart', 30);
   for (const g of [45, 60, 75, 90]) await touch('touchMove', g);
   await touch('touchEnd', 0);
-  expect(Number(await map.getAttribute('data-scale'))).toBeGreaterThan(before * 2);
+  await expect.poll(async () => Number(await map.getAttribute('data-scale'))).toBeGreaterThan(before * 2);
   await expect(page.getByTestId('region-card')).toBeHidden();
 });
 
@@ -117,21 +120,22 @@ test('the map follows the finger, even when all of it is on screen', async ({ pa
   const cdp = await page.context().newCDPSession(page);
   const place = async () => (await page.locator('[data-region=rivendell]').boundingBox())!;
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x = 0, y = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const settled = async () => { for (let last = ''; ;) { await page.waitForTimeout(200); const at = JSON.stringify(await place()); if (at === last) return; last = at; } };
   const drag = async (dx: number, dy: number) => {
     const a = await place();
     await touch('touchStart', 200, 220);
     for (let i = 1; i <= 10; i++) await touch('touchMove', 200 + (dx * i) / 10, 220 + (dy * i) / 10);
     // While the finger is still down the picture has already moved.
-    await page.waitForTimeout(60);
+    await settled();
     const mid = await place();
     await touch('touchEnd');
-    await page.waitForTimeout(60);
+    await settled();
     const b = await place();
-    expect(Math.abs(mid.x - b.x) + Math.abs(mid.y - b.y)).toBeLessThan(2);
+    expect(Math.abs(mid.x - b.x) + Math.abs(mid.y - b.y)).toBeLessThan(2); // the redrawn map sits exactly where the picture was
     return [b.x - a.x, b.y - a.y];
   };
   await page.getByRole('button', { name: 'Show the whole map' }).click();
-  await still(page);
+  await settled();
   const [x, y] = await drag(70, 40);
   expect(Math.abs(x! - 70)).toBeLessThan(3);
   expect(Math.abs(y! - 40)).toBeLessThan(3);
