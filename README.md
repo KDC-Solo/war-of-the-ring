@@ -27,13 +27,20 @@ The Shadow plays at three levels: Easy, Normal (close to an even match) and Hard
 
 The map tools read photos of the board, which are not in this repo because they show the publisher's artwork. You don't need them to build or run the app.
 
-## Credits
+## Contributing
 
-- **IM Fell English**, the lettering, is by Igino Marini, under the SIL Open Font License.
-- The map, figures and icons in the app are drawn for this project.
+Bug reports, rule questions and ideas are welcome: open an issue. **Please don't send code without asking first.** The app is [all rights reserved](#copyright), so a code contribution needs an agreement before it can be merged. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Licence
+## Disclaimer
+
+This is an **unofficial fan-made companion** for solo play of *War of the Ring* (Second Edition). It is not affiliated with, endorsed or sponsored by Ares Games or Middle-earth Enterprises. You need your own copy of the board game. No game art or card scans are included: the map, figures and icons are drawn for this project, and rules and cards are described in our own words.
+
+War of the Ring, Middle-earth and The Lord of the Rings, and the characters, items, events and places therein, are trademarks of Middle-earth Enterprises, LLC, used under license by Ares Games srl. War of the Ring Second Edition is © Ares Games srl. Nothing in this repository claims or grants any rights to them.
+
+## Copyright
 
 © 2026 Ian Dela Cruz. All rights reserved.
 
-War of the Ring, Middle-earth and The Lord of the Rings, and the characters, items, events and places therein, are trademarks of Middle-earth Enterprises, LLC, used under license by Ares Games srl. War of the Ring Second Edition is © Ares Games srl. This is an unofficial fan-made tool, not affiliated with, endorsed or sponsored by Ares Games or Middle-earth Enterprises.
+This covers the original work in this repository: the code, the app's own text and design, and the drawn map. The repository is public so you can read the code and play the app, but no license is granted to copy, modify, redistribute or sell it without written permission.
+
+Third-party parts keep their own licenses: React (MIT) and the font IM Fell English by Igino Marini (SIL Open Font License 1.1). Their texts are in [`public/licenses.txt`](public/licenses.txt).

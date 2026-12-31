@@ -130,7 +130,15 @@ function MenuSheet({ onClose, onNew }: { onClose: () => void; onNew: () => void 
         <button type="button" className="btn" onClick={() => setSure(true)}>New game</button>
       )}
       <h3>About</h3>
-      <p className="hint">Version {__APP_VERSION__}. An unofficial fan-made helper, not affiliated with Ares Games or Middle-earth Enterprises. You need the board game to play.</p>
+      <p className="hint">Unofficial fan-made companion, not affiliated with or endorsed by Ares Games or Middle-earth Enterprises. You need your own copy of the board game.</p>
+      <p className="hint">© 2026 Ian Dela Cruz. All rights reserved. Version {__APP_VERSION__}</p>
+      <details className="legal">
+        <summary>Copyright, credits and privacy</summary>
+        <p className="hint">The copyright covers this app's code, its own text and design, and its drawn map. You are free to play the app. Copying, changing, sharing or selling it needs written permission.</p>
+        <p className="hint">War of the Ring, Middle-earth and The Lord of the Rings, and their characters, names and places, belong to their respective owners. This app claims no rights to them.</p>
+        <p className="hint">Built with React (MIT). Font: IM Fell English by Igino Marini (SIL Open Font License 1.1). Each keeps its own license.</p>
+        <p className="hint">Privacy: the app sends nothing about you or your games. They stay on this device.</p>
+      </details>
     </Sheet>
   );
 }

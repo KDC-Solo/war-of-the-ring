@@ -152,6 +152,7 @@ tbody tr { border-top: 1px solid var(--line); }
 .sheet input { width: 100%; height: 48px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--ink-2); background: var(--card); }
 .found button { width: 100%; min-height: 46px; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: none; border: 0; border-top: 1px solid var(--line); text-align: left; padding: 4px 2px; }
 .found small { color: var(--ink-2); }
+.legal summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; } .legal p { margin-bottom: 8px; }
 .key svg { flex: none; }
 .key li { display: flex; gap: 12px; align-items: center; padding: 5px 0; }
 .key path[class^="k-"] { fill: none; } .key-homes { color: var(--ink); } .key .key-homes path { fill: currentColor; }

@@ -39,6 +39,13 @@ async function answer(page: Page) {
 const useDie = (page: Page, name: string) => page.getByRole('group', { name: 'Your dice' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
 const tap = (page: Page, id: string) => page.locator(`[data-region=${id}]`).dispatchEvent('click');
 
+test('says who owns what in the menu', async ({ page }) => {
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(page.getByText('© 2026 Ian Dela Cruz. All rights reserved.')).toBeVisible();
+  await page.getByText('Copyright, credits and privacy').click();
+  await expect(page.getByText('needs written permission')).toBeVisible();
+});
+
 test('offers three levels and starts on Normal', async ({ page }) => {
   const level = (name: string) => page.getByRole('group', { name: 'How strong is the Shadow?' }).getByRole('button', { name });
   await expect(level('Normal')).toHaveAttribute('aria-pressed', 'true');
