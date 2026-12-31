@@ -9,6 +9,7 @@ import { SetupFlow, placeByTap } from './SetupFlow';
 import { Sheet } from './Sheet';
 import { useGame } from './useGame';
 import { usePlay } from './usePlay';
+import { useNewVersion, useScreen, type Screen } from './useScreen';
 
 const THEME_KEY = 'wotr.theme';
 type Theme = 'light' | 'dark';
@@ -35,6 +36,7 @@ export function App() {
   const { s, commit } = game;
   const play = usePlay();
   const { theme, flip } = useTheme();
+  const screen = useScreen(), newer = useNewVersion();
   const [marks, setMarks] = useState<Marks | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [found, setFound] = useState<string | null>(null);
@@ -68,8 +70,10 @@ export function App() {
         <button type="button" className="icon-btn" onClick={() => setSheet('find')} aria-label="Find a region"><Icon name="search" /></button>
         <button type="button" className="icon-btn" onClick={play.table ? play.undo : game.undo} disabled={play.table ? !play.table.canUndo : !game.canUndo} aria-label="Undo"><Icon name="undo" /></button>
         <button type="button" className="icon-btn" onClick={flip} aria-label={theme === 'dark' ? 'Day colours' : 'Night colours'}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+        {screen.canFull && <button type="button" className="icon-btn wide-only" onClick={screen.flipFull} aria-label={screen.full ? 'Leave full screen' : 'Full screen'}><Icon name={screen.full ? 'unfull' : 'full'} /></button>}
         <button type="button" className="icon-btn" onClick={() => setSheet('menu')} aria-label="Menu"><Icon name="menu" /></button>
       </header>
+      {newer && <button type="button" className="newer" onClick={() => location.reload()}>New version ready. <b>Update</b></button>}
       <BoardMap state={view} marks={shown} selected={selected} onSelect={select} />
       <aside className="panel" aria-label="Current step">
         <button type="button" className="fold" onClick={() => setFolded(!folded)} aria-expanded={!folded} aria-label={folded ? 'Show the current step' : 'Make room for the map'}>
@@ -79,7 +83,7 @@ export function App() {
       </aside>
       {selected && <RegionCard id={selected} state={view} onClose={close} onGo={goTo} />}
       {sheet === 'find' && <FindSheet onClose={() => setSheet(null)} onPick={goTo} />}
-      {sheet === 'menu' && <MenuSheet onClose={() => setSheet(null)} onNew={() => { close(); play.end(); game.restart(); setSheet(null); }} />}
+      {sheet === 'menu' && <MenuSheet screen={screen} onClose={() => setSheet(null)} onNew={() => { close(); play.end(); game.restart(); setSheet(null); }} />}
     </div>
   );
 }
@@ -105,7 +109,31 @@ function FindSheet({ onClose, onPick }: { onClose: () => void; onPick: (id: stri
   );
 }
 
-function MenuSheet({ onClose, onNew }: { onClose: () => void; onNew: () => void }) {
+/** Full screen and the Home Screen, whichever this device can do. */
+function ScreenMenu({ screen }: { screen: Screen }) {
+  const { canFull, full, flipFull, installed, canInstall, install, apple } = screen;
+  if (installed && !canFull) return null;
+  return (
+    <section className="screen-menu" data-testid="screen-menu">
+      <h3>Screen</h3>
+      {canFull && <button type="button" className="btn with-icon" onClick={flipFull}><Icon name={full ? 'unfull' : 'full'} />{full ? 'Leave full screen' : 'Full screen'}</button>}
+      {!installed && canInstall && <button type="button" className="btn with-icon" onClick={() => void install()}><Icon name="addbox" />Install this app</button>}
+      {!installed && apple && (
+        <>
+          <p><b>Put it on your Home Screen.</b> It then opens like an app, without Safari's bars, and works offline.</p>
+          <ol className="install-steps">
+            <li><Icon name="share" size={24} /><span>In Safari, tap <b>Share</b>.</span></li>
+            <li><Icon name="addbox" size={24} /><span>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</span></li>
+          </ol>
+          <p className="hint">Do this before you start a game: the Home Screen app keeps its own saved game and does not see the one in Safari.</p>
+        </>
+      )}
+      {!installed && !apple && !canInstall && <p className="hint">You can also install it from your browser's own menu: look for “Install” or “Add to Home screen”.</p>}
+    </section>
+  );
+}
+
+function MenuSheet({ screen, onClose, onNew }: { screen: Screen; onClose: () => void; onNew: () => void }) {
   const [sure, setSure] = useState(false);
   return (
     <Sheet title="Menu" onClose={onClose}>
@@ -129,6 +157,7 @@ function MenuSheet({ onClose, onNew }: { onClose: () => void; onNew: () => void 
       ) : (
         <button type="button" className="btn" onClick={() => setSure(true)}>New game</button>
       )}
+      <ScreenMenu screen={screen} />
       <h3>About</h3>
       <p className="hint">Unofficial fan-made companion, not affiliated with or endorsed by Ares Games or Middle-earth Enterprises. You need your own copy of the board game.</p>
       <p className="hint">© 2026 Ian Dela Cruz. All rights reserved. Version {__APP_VERSION__}</p>

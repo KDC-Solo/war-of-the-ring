@@ -54,7 +54,7 @@ a { color: inherit; }
 .kicker { color: var(--ink-2); font-size: 0.85rem; }
 
 .app { height: 100dvh; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 392px; }
-.ribbon { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; background: var(--bar); color: var(--bar-ink); padding: env(safe-area-inset-top) 8px 0 16px; }
+.ribbon { grid-column: 1 / -1; display: flex; align-items: center; gap: 2px; background: var(--bar); color: var(--bar-ink); padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
 .brand { font: 400 1.3rem/1 var(--title); margin-right: auto; white-space: nowrap; }
 .brand small { font-size: 1rem; opacity: 0.75; font-style: italic; }
 .icon-btn { width: 44px; height: 44px; display: grid; place-items: center; flex: none; background: none; border: 0; border-radius: 8px; }
@@ -159,6 +159,13 @@ tbody tr { border-top: 1px solid var(--line); }
 .key-homes { gap: 6px !important; } .key-homes svg:not(:first-child) { margin-left: 12px; }
 .k-open { stroke: var(--ink-2); stroke-width: 1.6; } .k-ridge { stroke: var(--ink); stroke-width: 4.5; } .k-river-b { stroke: #4b6f88; stroke-width: 5; } .k-river { stroke: #a9cbdc; stroke-width: 2.6; }
 .sure { display: flex; flex-wrap: wrap; gap: 8px; } .sure p { width: 100%; }
+
+/* Full screen, installing and updates. */
+.newer { position: fixed; z-index: 5; top: calc(env(safe-area-inset-top) + 52px); left: 50%; transform: translateX(-50%); min-height: 44px; padding: 8px 18px; border: 0; border-radius: 22px; background: var(--next); color: var(--next-ink); box-shadow: 0 4px 16px rgba(20, 16, 8, 0.4); white-space: nowrap; } .newer b { text-decoration: underline; text-underline-offset: 3px; }
+.screen-menu { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.with-icon { display: inline-flex; align-items: center; gap: 10px; }
+.install-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; } .install-steps li { display: flex; align-items: center; gap: 12px; } .install-steps svg { flex: none; color: var(--next); }
+@media (max-width: 599px) { .wide-only { display: none; } }
 
 /* The game in progress. */
 .score { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin: 0; padding: 10px 18px; background: var(--paper-2); border-bottom: 1px solid var(--line); font-size: 0.82rem; flex: none; }

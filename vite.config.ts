@@ -23,6 +23,8 @@ export default defineConfig({
         theme_color: '#23303a',
         background_color: '#efe4ca',
         display: 'standalone',
+        orientation: 'any',
+        categories: ['games'],
         start_url: './',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
