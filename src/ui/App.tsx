@@ -205,7 +205,7 @@ function MenuSheet({ play, settings, screen, onClose, onNew }: { play: Play; set
         <p className="hint">The copyright covers this app's code, its own text and design, and its drawn map. You are free to play the app. Copying, changing, sharing or selling it needs written permission.</p>
         <p className="hint">War of the Ring, Middle-earth and The Lord of the Rings, and their characters, names and places, belong to their respective owners. This app claims no rights to them.</p>
         <p className="hint">Built with React (MIT). Font: IM Fell English by Igino Marini (SIL Open Font License 1.1). Each keeps its own license.</p>
-        <p className="hint">Privacy: the app sends nothing about you or your games. They stay on this device.</p>
+        <p className="hint">Privacy: your games and settings stay on this device.{__COUNTED__ && ' The live app counts visits with Cloudflare Web Analytics, which uses no cookies. It sees the page, the site you came from, your country, browser and device type, and how fast the page loads.'}</p>
       </details>
     </Sheet>
   );

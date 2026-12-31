@@ -29,6 +29,10 @@ The Shadow plays at three levels: Easy, Normal (close to an even match) and Hard
 
 The map tools read photos of the board, which are not in this repo because they show the publisher's artwork. You don't need them to build or run the app.
 
+## Visit counts
+
+The live app counts visits with [Cloudflare Web Analytics](https://www.cloudflare.com/web-analytics/), which uses no cookies. Games and settings stay on the player's device. Copies you build yourself count nothing: only the deploy workflow sets `CF_BEACON_TOKEN`.
+
 ## Contributing
 
 Bug reports, rule questions and ideas are welcome: open an issue. **Please don't send code without asking first.** The app is [all rights reserved](#copyright), so a code contribution needs an agreement before it can be merged. See [CONTRIBUTING.md](CONTRIBUTING.md).

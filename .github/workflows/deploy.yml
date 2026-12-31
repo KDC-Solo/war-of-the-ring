@@ -33,6 +33,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
 
+      # The tests ran without the visit counter; the live app gets it.
+      - name: Build for the live site
+        run: npm run build
+        env:
+          # Cloudflare Web Analytics site token. Not a secret: every visitor's page contains it.
+          CF_BEACON_TOKEN: 99145ece64a642cea14f65ec3ae68683
+
       - name: Is the Cloudflare key set?
         id: key
         run: |
