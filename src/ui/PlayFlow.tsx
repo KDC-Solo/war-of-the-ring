@@ -1,6 +1,6 @@
 // The game in progress: what the Shadow does, what to change on your board, and what you must decide.
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Nation } from '../engine/regions';
 import type { Figures } from '../engine/setup';
 import type { March } from '../engine/game/army';
@@ -104,7 +104,7 @@ export function PlayFlow({ play, onMarks }: { play: Play; onMarks: (m: Marks | n
 function ShadowMove({ t, beat, onAnswer, onMarks, stop, news, board }: PanelProps & { stop: Extract<Stop, { type: 'shadow' }>; news: Item[]; board: Change[] }) {
   const told = describeChoice(SH, stop.act), why = t.from ? reason(t.from, t.g) : null;
   const touched = board.flatMap((x) => (x.c === 'region' ? [x.region] : []));
-  useEffect(() => {
+  useLayoutEffect(() => {
     const lit = [...new Set([...told.from, ...told.to, ...(told.arrows.length ? [] : touched)])];
     onMarks({ regions: lit.map(idOf), arrows: told.arrows.map(([a, b]) => [idOf(a), idOf(b)]), key: `shadow-${beat}` });
   }, [beat]);
@@ -126,7 +126,7 @@ function ShadowMove({ t, beat, onAnswer, onMarks, stop, news, board }: PanelProp
 function RollPanel({ beat, onAnswer, onMarks, stop, onRoll, recap }: PanelProps & { stop: Extract<Stop, { type: 'dice' }>; onRoll: () => void; recap: ReactNode }) {
   const { q } = stop, action = q.type === 'action_dice';
   const [got, setGot] = useState<(Face | number)[]>([]);
-  useEffect(() => { onMarks({ regions: [], key: `roll-${beat}`, focus: undefined }); }, [beat]);
+  useLayoutEffect(() => { onMarks({ regions: [], key: `roll-${beat}`, focus: undefined }); }, [beat]);
   const why = action ? 'Roll your Action dice' : { battle: 'Roll your attack', reroll: 'Leader re-roll: roll your misses again', combat_card: 'Roll for your Combat card', event: 'Roll for your card', hunt: '', hunt_reroll: '', tile: '' }[q.why];
   const faces: readonly (Face | number)[] = action ? [...new Set(DIE[FP])] : [1, 2, 3, 4, 5, 6];
   return (
@@ -161,7 +161,7 @@ function RollPanel({ beat, onAnswer, onMarks, stop, onRoll, recap }: PanelProps 
 }
 
 function Over({ g, onMarks, recap, onNew }: { g: Game; onMarks: (m: Marks | null) => void; recap: ReactNode; onNew: () => void }) {
-  useEffect(() => { onMarks({ regions: [], key: 'over' }); }, []);
+  useLayoutEffect(() => { onMarks({ regions: [], key: 'over' }); }, []);
   const [title, text] = {
     ring: ['The Ring is destroyed', 'The Ring-bearers reached the Crack of Doom. Middle-earth is free: you win!'],
     free_conquest: ['Sauron is driven out', 'You hold enough of the Shadow’s Strongholds and cities: you win!'],
@@ -232,7 +232,7 @@ function Question({ t, beat, q, onAnswer, onMarks, recap }: PanelProps & { q: Pi
 /** A list of answers. Those that are places can be tapped on the map as well. */
 function Choose({ beat, title, hint, options, onAnswer, onMarks, recap }: { beat: number; title: string; hint?: string; options: Option[]; onAnswer: (a: unknown) => void; onMarks: (m: Marks) => void; recap: ReactNode }) {
   const places = options.filter((o) => o.region !== undefined), [chosen, setChosen] = useState<Option | null>(null), others = options.filter((o) => o.region === undefined);
-  useEffect(() => {
+  useLayoutEffect(() => {
     onMarks({ regions: places.map((o) => idOf(o.region!)), chosen: chosen ? [idOf(chosen.region!)] : [], key: `ask-${beat}`, ...(places.length ? {} : { focus: undefined }), pick: (id) => setChosen(places.find((o) => o.region === at(id)) ?? null) });
   }, [chosen]);
   return (
@@ -259,7 +259,7 @@ function CardQuestion({ t, beat, q, onAnswer, onMarks, recap }: PanelProps & { q
   }, [beat]);
   // The rules may forbid any card at all here.
   const barred = combat && barredHere(t.g, b!.battle);
-  useEffect(() => { onMarks({ regions: b ? [idOf(b.battle.to)] : [], ...(b && b.battle.from !== b.battle.to ? { arrows: [[idOf(b.battle.from), idOf(b.battle.to)]] } : {}), key: `cards-${beat}` }); }, [beat]);
+  useLayoutEffect(() => { onMarks({ regions: b ? [idOf(b.battle.to)] : [], ...(b && b.battle.from !== b.battle.to ? { arrows: [[idOf(b.battle.from), idOf(b.battle.to)]] } : {}), key: `cards-${beat}` }); }, [beat]);
   return (
     <>
       <div className="panel-body" data-testid="combat">
@@ -283,7 +283,7 @@ function GroupQuestion({ q, beat, onAnswer, onMarks, recap }: PanelProps & { q: 
   const people = [...new Set(groups.flatMap((x) => x.chars))], [chars, setChars] = useState<number[]>([]), [to, setTo] = useState<number | null>(null);
   const same = (l: number[]) => l.length === chars.length && l.every((i) => chars.includes(i));
   const fits = groups.filter((x) => same(x.chars)), chosen = fits.find((x) => x.to === to) ?? (fits.length === 1 ? fits[0]! : null);
-  useEffect(() => { onMarks({ regions: fits.filter((x) => x.to >= 0).map((x) => idOf(x.to)), chosen: to === null ? [] : [idOf(to)], key: `group-${beat}-${chars.join()}`, pick: (id) => setTo(at(id)) }); }, [chars, to]);
+  useLayoutEffect(() => { onMarks({ regions: fits.filter((x) => x.to >= 0).map((x) => idOf(x.to)), chosen: to === null ? [] : [idOf(to)], key: `group-${beat}-${chars.join()}`, pick: (id) => setTo(at(id)) }); }, [chars, to]);
   return (
     <>
       <div className="panel-body" data-testid="question">
@@ -307,7 +307,7 @@ function ArmyQuestion({ q, beat, onAnswer, onMarks, recap }: PanelProps & { q: P
   const [from, setFrom] = useState<number | null>(null), [to, setTo] = useState<number | null>(null), [pick, setPick] = useState<Move | null>(null);
   const starts = [...new Set(moves.map((m) => m.from))], ends = [...new Set(moves.filter((m) => m.from === from).map(goal))];
   const fits = moves.filter((m) => m.from === from && goal(m) === to), chosen = pick && fits.includes(pick) ? pick : fits[0] ?? null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     onMarks({ regions: (from === null ? starts : ends).map(idOf), chosen: [from, to].flatMap((r) => (r === null ? [] : [idOf(r)])), arrows: from !== null && to !== null && from !== to ? [[idOf(from), idOf(to)]] : [],
       focus: from === null ? undefined : [idOf(from), ...ADJ[from]!.map(idOf), ...ends.map(idOf)], key: `army-${beat}-${from}`, pick: (id) => { if (from === null) setFrom(at(id)); else setTo(at(id)); } });
   }, [from, to]);

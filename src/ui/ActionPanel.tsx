@@ -1,6 +1,7 @@
-// Your turn: pick one of your dice, then what you did with it. The map lights up where you can tap.
+// Your turn: pick one of your dice, then what you did with it. The map lights up where you can tap. The lights
+// are set in layout effects, so they change together with the question and a quick tap never meets old ones.
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { choiceProblem, problem, usedAs, type Act, type Choice, type Recruit } from '../engine/game/actions';
 import { able, attacks, marchProblem, marches, type March } from '../engine/game/army';
 import { ADJ, FP, NAT, NATS, SETTLEMENTS, SH, at, regionName } from '../engine/game/board';
@@ -50,7 +51,7 @@ export function ActionPanel({ t, beat, onAnswer, onMarks, news }: PanelProps & {
   const [ring, setRing] = useState(false);
   const reset = (d: Face | null = null) => { setDie(d); setKind(null); setAct(null); setRing(false); };
   useEffect(() => { reset(faces.length === 1 ? faces[0]! : null); }, [beat]);
-  useEffect(() => { if (!kind || PLAIN.has(kind) || LISTED.has(kind) || kind === 'card') onMarks({ regions: [], key: `turn-${beat}`, focus: kind ? [] : undefined }); }, [kind, beat, onMarks]);
+  useLayoutEffect(() => { if (!kind || PLAIN.has(kind) || LISTED.has(kind) || kind === 'card') onMarks({ regions: [], key: `turn-${beat}`, focus: kind ? [] : undefined }); }, [kind, beat, onMarks]);
 
   const legal = options.filter((c): c is Choice & { do: 'die' } => c.do === 'die' && c.die === die).map((c) => c.act);
   const cards = useMemo(() => (die ? possibleCards(g, t.shown).filter((card) => !cardProblem(g, FP, card) && usedAs(g, FP, die, { a: 'card', card })) : []), [die, beat]);
@@ -145,10 +146,10 @@ function ArmyMoves({ g, kind, die, onAct, onMarks }: { g: Game; kind: 'march' | 
     }
   };
   const now: March | null = from !== null && to !== null && army ? { from, to, army } : null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     onAct(kind === 'attack' ? (now ? { a: 'attack', ...now } : null) : now || done.length ? { a: 'march', moves: [...done, ...(now ? [now] : [])] } : null);
   }, [from, to, army, done]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const lit = from === null ? starts : to === null ? ends : [to];
     onMarks({
       regions: lit.map(idOf), chosen: [...(from === null ? [] : [idOf(from)]), ...(to === null ? [] : [idOf(to)])],
@@ -181,10 +182,10 @@ function Travellers({ g, kind, onAct, onMarks }: { g: Game; kind: 'separate' | '
   const from = chars.length ? (kind === 'separate' ? g.region : g.chr[chars[0]!]!) : null;
   const ends = useMemo(() => (from === null ? [] : kind === 'separate' ? separateReach(g, chars) : reach(g, from, groupLevel(chars))), [chars]);
   const now = chars.length && to !== null && ends.includes(to) ? { chars, to } : null;
-  useEffect(() => {
+  useLayoutEffect(() => {
     onAct(kind === 'separate' ? (now ? { a: 'separate', ...now } : null) : now || done.length ? { a: 'companions', groups: [...done, ...(now ? [now] : [])] } : null);
   }, [chars, to, done]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     onMarks({ regions: ends.map(idOf), chosen: to === null ? [] : [idOf(to)], arrows: now && from !== null && from !== now.to ? [[idOf(from), idOf(now.to)]] : [], key: `people-${from}-${ends.length}`, pick: (id) => setTo(at(id)) });
   }, [chars, to, done]);
   const toggle = (i: number) => { setChars(chars.includes(i) ? chars.filter((c) => c !== i) : kind === 'companions' && chars.length && g.chr[chars[0]!] !== g.chr[i] ? [i] : [...chars, i]); setTo(null); };
@@ -208,8 +209,8 @@ function Recruiting({ g, onAct, onMarks }: { g: Game; onAct: (a: Act | null) => 
   const options = NATS[FP].filter((n) => atWar(g, n)).flatMap((nation) => SETTLEMENTS[nation]!.flatMap((region) => (['regular', 'elite', 'leader'] as const).map((figure) => ({ figure, nation, region }))));
   const next = options.filter((o) => fits([...list, o]));
   const regions = [...new Set(next.map((o) => o.region))];
-  useEffect(() => { onAct(list.length ? { a: 'recruit', list } : null); }, [list]);
-  useEffect(() => {
+  useLayoutEffect(() => { onAct(list.length ? { a: 'recruit', list } : null); }, [list]);
+  useLayoutEffect(() => {
     onMarks({ regions: regions.map(idOf), chosen: [...list.map((x) => idOf(x.region)), ...(at_ === null ? [] : [idOf(at_)])], key: 'recruit', pick: (id) => setAt(at(id)) });
   }, [list, at_]);
   const NAME = { regular: 'Regular', elite: 'Elite', leader: 'Leader' };

@@ -29,6 +29,9 @@ jobs:
       - run: npm run typecheck
       - run: npx vitest run
       - run: npm run build
+      # Nothing is published unless the app also works in a browser.
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
 
       - name: Is the Cloudflare key set?
         id: key
