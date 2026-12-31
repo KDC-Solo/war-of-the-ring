@@ -3,8 +3,8 @@
 A helper for playing *War of the Ring* (2nd Edition) alone on the real board. You play the Free Peoples; the app will play the Shadow, with a computer player of its own. You need the board game to play.
 
 **Working now (0.1):** the map of all 105 regions, the starting armies, and a guided setup.
-**Built, not on screen yet:** the rules engine, which covers everything except the Event cards.
-**Next:** the Event cards, then computer players for both sides, so they can practise against each other.
+**Built, not on screen yet:** the full rules with all 96 Event cards, and computer players for both sides. They try each move on a copy of the board and never look at hidden cards or dice to come.
+**Next:** the Shadow's turns on screen, so you can play against it.
 
 ## Run it
 
@@ -18,6 +18,8 @@ A helper for playing *War of the Ring* (2nd Edition) alone on the real board. Yo
 - `data/`: regions and borders (checked against the real board), Hunt tiles
 - `src/engine/`: setup and saved games, no screens
 - `src/engine/game/`: the rules of play. They stop and ask whenever a player must decide or dice are rolled, so a person or a computer can answer
+- `src/engine/game/cardlist.ts`: what each Event card does, in our own words
+- `src/engine/game/bot.ts`: the computer players
 - `src/ui/`: the map, setup steps and styling
 - `src/data/shapes.json`: region outlines, made by `tools/trace_regions.py`, which stops if they disagree with `data/regions.json`
 

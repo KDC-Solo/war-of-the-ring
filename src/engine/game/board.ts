@@ -46,3 +46,10 @@ export const DIST: readonly Uint8Array[] = ADJ.map((_, from) => {
 
 export const RIVENDELL = at('rivendell'), MORANNON = at('morannon'), MINAS_MORGUL = at('minas_morgul'), ORTHANC = at('orthanc'), FANGORN = at('fangorn');
 export const ARAGORN_CITIES: readonly number[] = ['minas_tirith', 'dol_amroth', 'pelargir'].map(at);
+
+export const MORIA = at('moria'), MINAS_TIRITH = at('minas_tirith'), EDORAS = at('edoras'), HELMS_DEEP = at('helms_deep'), LORIEN = at('lorien');
+/** Regions on the sea in the west. */
+export const COAST: readonly number[] = ['forlindon', 'north_ered_luin', 'grey_havens', 'harlindon', 'south_ered_luin', 'evendim', 'arnor', 'minhiriath',
+  'enedwaith', 'druwaith_iaur', 'andrast', 'anfalas', 'lamedon', 'dol_amroth', 'pelargir', 'west_harondor', 'umbar'].map(at);
+/** Southron regions on the eastern edge of the map. */
+export const EAST_EDGE: readonly number[] = ['east_rhun', 'south_rhun', 'khand', 'far_harad'].map(at);

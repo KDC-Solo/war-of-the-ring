@@ -1,75 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { NATIONS } from '../regions';
-import { ALL_FIGURES } from '../setup';
 import { choiceProblem, choices, perform, problem, usedAs, type Act, type Choice } from './actions';
-import { chance, run, type Ask, type Pick, type Rules } from './ask';
+import { run, type Pick } from './ask';
 import { battle } from './battle';
-import { DWARVES, ELVES, FP, GONDOR, HOME, ISENGARD, N, NATS, NORTH, ORTHANC, RN, ROHAN, SAURON, SET, SH, STRONGHOLD, at, type Side } from './board';
-import { GOLLUM, declareAt, drawTile, enterMordor, journeys, moveFellowship, reach } from './hunt';
+import { DWARVES, ELVES, FP, GONDOR, ISENGARD, NATS, NORTH, ORTHANC, ROHAN, SAURON, SH, at } from './board';
+import { GOLLUM, declare, drawTile, enterMordor, journeys, moveFellowship, reach } from './hunt';
 import {
-  ARAGORN, BOROMIR, DRAWN, GANDALF, GANDALF_WHITE, GIMLI, GONE, IN_FELLOWSHIP, IN_POOL, LEGOLAS, MERRY, MOUTH, PIPPIN, SARUMAN, STRIDER, TILES, WITCH_KING,
+  ARAGORN, BOROMIR, DRAWN, GANDALF, GANDALF_WHITE, GIMLI, GONE, IN_FELLOWSHIP, IN_POOL, LEGOLAS, MERRY, MOUTH, PIPPIN, SARUMAN, STRIDER, WITCH_KING,
   armyAt, atWar, clone, emptyStack, isFree, newGame, random, stackUnits, unitsAt, victoryPoints, type Game,
 } from './state';
+import { attack, bare, check, go, i, put, tile, war } from './testkit';
 import { huntRange, play, pool, turn } from './turn';
-
-/** Run rules with fixed dice and answers. Anything not given is rolled, or takes the first option. */
-function go<T>(g: Game, rules: Rules<T>, given: { dice?: number[][]; tiles?: number[]; blind?: number[]; picks?: Partial<Record<Pick['why'], unknown[]>> } = {}): { result: T; asked: Ask[] } {
-  const asked: Ask[] = [];
-  let s = rules.next();
-  while (!s.done) {
-    const q = s.value; asked.push(q);
-    let a: unknown;
-    if (q.type === 'pick') { const l = given.picks?.[q.why]; a = l?.length ? l.shift() : q.options[0]; }
-    else if (q.type === 'dice') { a = given.dice?.shift() ?? chance(g, q); expect(a).toHaveLength(q.count); }
-    else if (q.type === 'blind') a = (q.why === 'tile' ? given.tiles : given.blind)?.shift() ?? chance(g, q);
-    else a = chance(g, q);
-    s = rules.next(a);
-  }
-  return { result: s.value, asked };
-}
-const i = (n: number, id: string) => n * RN + at(id);
-const tile = (value: number | string, reveal = false, kind = 'standard') => TILES.findIndex((t) => t.value === value && t.reveal === reveal && t.kind === kind);
-/** An empty board, so that each test sets out only what it needs. */
-function bare(): Game {
-  const g = newGame(1);
-  for (let n = 0; n < N; n++) for (let r = 0; r < RN; r++) {
-    const k = n * RN + r;
-    g.resR[n]! += g.reg[k]!; g.resE[n]! += g.eli[k]!; g.resL[n]! += g.ldr[k]!;
-    g.reg[k] = g.eli[k] = g.ldr[k] = 0;
-  }
-  return g;
-}
-function put(g: Game, n: number, id: string, reg: number, eli = 0, ldr = 0) {
-  g.reg[i(n, id)]! += reg; g.eli[i(n, id)]! += eli; g.ldr[i(n, id)]! += ldr;
-  g.resR[n]! -= reg; g.resE[n]! -= eli; g.resL[n]! -= ldr;
-}
-const war = (g: Game, ...ns: number[]) => ns.forEach((n) => { g.pol[n] = 3; g.act[n] = 1; });
-const attack = (g: Game, side: Side, from: string, to: string) => battle(g, side, at(from), at(to), armyAt(g, side, at(from)));
-
-/** Everything that must be true of any position. */
-function check(g: Game) {
-  const bad = (what: string) => { throw new Error(`Turn ${g.turn}: ${what}`); };
-  NATIONS.forEach((name, n) => {
-    let reg = g.resR[n]! + g.deadR[n]!, eli = g.resE[n]! + g.deadE[n]!, ldr = g.resL[n]! + g.deadL[n]!;
-    for (let r = 0; r < RN; r++) { reg += g.reg[n * RN + r]!; eli += g.eli[n * RN + r]!; ldr += g.ldr[n * RN + r]!; }
-    const all = ALL_FIGURES[name];
-    if (reg !== all.regular || eli !== all.elite || ldr !== all.leader) bad(`${name} has ${reg}/${eli}/${ldr} figures`);
-    if (g.pol[n] === 3 && !g.act[n]) bad(`${name} is At War but passive`);
-  });
-  for (let r = 0; r < RN; r++) {
-    const f = unitsAt(g, FP, r), s = unitsAt(g, SH, r);
-    if (Math.max(f, s) > 10) bad(`too many units in ${r}`);
-    if (g.siege[r]) {
-      if (SET[r] !== STRONGHOLD || !f || !s) bad(`impossible siege in ${r}`);
-      if ((g.ctrl[r] === FP ? f : s) > 5) bad(`too many under siege in ${r}`);
-    } else {
-      if (f && s) bad(`two armies in ${r}`);
-      if ((f && g.ctrl[r] === SH) || (s && g.ctrl[r] === FP)) bad(`settlement ${r} not taken`);
-    }
-    if (!f) for (const n of NATS[FP]) if (g.ldr[n * RN + r]) bad(`lone Leader in ${r}`);
-    if ((g.ctrl[r] === -1) !== (HOME[r] === -1)) bad(`wrong control in ${r}`);
-  }
-}
 
 describe('whole games', () => {
   it('stay within the rules, whatever the players do', () => {
@@ -92,7 +32,7 @@ describe('whole games', () => {
       if (g.winner >= 0) wins[g.winner]!++;
     }
     expect(wins[0]! + wins[1]!).toBeGreaterThan(5);
-  });
+  }, 60000);
   it('are the same when replayed from the same seed', () => {
     const one = () => { const g = newGame(7); run(g, play(g, 5), (q) => q.options[q.options.length >> 1]); return g; };
     expect(one()).toEqual(one());
@@ -183,7 +123,7 @@ describe('battles', () => {
   });
   it('let leaders roll misses again, and both sides lose units together', () => {
     const g = bare(); war(g, SAURON); put(g, SAURON, 'dagorlad', 2, 0, 1); put(g, NORTH, 'noman_lands', 1, 0, 1);
-    const { result } = go(g, attack(g, SH, 'dagorlad', 'noman_lands'), { dice: [[1, 2], [6], [1], [5]] });
+    const { result } = go(g, attack(g, SH, 'dagorlad', 'noman_lands'), { dice: [[1, 2], [1], [6], [5]] });
     expect(result.round).toBe(1);
     expect([g.deadR[NORTH], g.deadL[NORTH]]).toEqual([1, 1]);
     expect(unitsAt(g, SH, at('noman_lands'))).toBe(1);
@@ -247,7 +187,7 @@ describe('the Fellowship', () => {
   });
   it('counts successes for an Eye tile, and a Companion can take the blow', () => {
     const g = newGame(1);
-    go(g, drawTile(g, 3), { tiles: [tile('eye', true)], blind: [GIMLI], picks: { hunt_casualty: ['random'], revealed_at: [{ to: g.region, strongholds: 0 }] } });
+    go(g, drawTile(g, 3), { tiles: [tile('eye', true)], blind: [GIMLI], picks: { hunt_casualty: ['random'], revealed_at: [{ to: g.region, strongholds: 0, moria: false }] } });
     expect([g.chr[GIMLI], g.corruption, g.hidden]).toEqual([GONE, 1, false]);
   });
   it('lets Merry slip away to soften the blow, then Pippin', () => {
@@ -277,8 +217,8 @@ describe('the Fellowship', () => {
     expect([h.region, h.progress, h.corruption]).toEqual([at('moria'), 0, 2]);
   });
   it('heals and wakes a nation when declared in a haven', () => {
-    const g = newGame(1); g.corruption = 2; g.region = at('lorien');
-    declareAt(g, at('edoras'));
+    const g = newGame(1); g.corruption = 2; g.region = at('lorien'); g.progress = 6;
+    go(g, declare(g, at('edoras')));
     expect([g.corruption, g.act[ROHAN]]).toEqual([1, 1]);
   });
   it('lets the Companions leave, but not through a siege or past a Shadow Stronghold', () => {

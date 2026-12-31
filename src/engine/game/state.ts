@@ -3,7 +3,13 @@
 import { NATIONS } from '../regions';
 import huntTiles from '../../../data/hunt-tiles.json';
 import { ALL_FIGURES, START, START_POLITICS } from '../setup';
-import { ARAGORN_CITIES, FP, HOME, N, NAT, NATS, RIVENDELL, RN, SAURON, SET, SH, STRONGHOLD, VP, at, natSide, other, type Side } from './board';
+import {
+  ARAGORN_CITIES, EDORAS, FP, HELMS_DEEP, HOME, MINAS_TIRITH, N, NAT, NATS, RIVENDELL, RN, ROHAN, SAURON, SET, SH, STRONGHOLD, VP,
+  at, natSide, other, type Side,
+} from './board';
+import {
+  AXE_AND_BOW, DENETHORS_FOLLY, HORN_OF_GONDOR, LAST_BATTLE, PALANTIR, POWER_TOO_GREAT, THREATS, TOM_BOMBADIL, WIZARDS_STAFF, WORMTONGUE,
+} from './cardlist';
 
 // ---- characters -------------------------------------------------------------------------------
 export const GANDALF = 0, STRIDER = 1, LEGOLAS = 2, GIMLI = 3, BOROMIR = 4, MERRY = 5, PIPPIN = 6, GANDALF_WHITE = 7, ARAGORN = 8, SARUMAN = 9, WITCH_KING = 10, MOUTH = 11;
@@ -73,6 +79,8 @@ export interface Game {
   /** Draw piles and hands; pile 0 is Character, pile 1 is Strategy. Cards are numbers 0-23 + 24 * pile. */
   piles: [[number[], number[]], [number[], number[]]];
   hands: [number[], number[]];
+  /** Event cards that stay in play on the table. */
+  table: [number[], number[]];
   minionEver: boolean; messengerUsed: boolean;
   /** The Fellowship moved or hid on the Mordor Track this turn. */
   strove: boolean;
@@ -107,7 +115,7 @@ export function newGame(seed: number): Game {
     region: RIVENDELL, progress: 0, hidden: true, corruption: 0, guide: GANDALF, mordor: -1,
     dice: [[], []], huntSh: 0, huntFp: 0, rings: [3, 0], ringUsed: [false, false],
     tile: Uint8Array.from(TILES, (t) => (t.kind === 'standard' ? IN_POOL : ASIDE)),
-    piles: [[[], []], [[], []]], hands: [[], []],
+    piles: [[[], []], [[], []]], hands: [[], []], table: [[], []],
     minionEver: false, messengerUsed: false, strove: false, seed: seed | 0,
   };
   NATIONS.forEach((name, n) => {
@@ -133,7 +141,7 @@ export const clone = (g: Game): Game => ({
   ctrl: g.ctrl.slice(), siege: g.siege.slice(), pol: g.pol.slice(), act: g.act.slice(), chr: g.chr.slice(), tile: g.tile.slice(),
   dice: [g.dice[0].slice(), g.dice[1].slice()], rings: [...g.rings], ringUsed: [...g.ringUsed],
   piles: [[g.piles[0][0].slice(), g.piles[0][1].slice()], [g.piles[1][0].slice(), g.piles[1][1].slice()]],
-  hands: [g.hands[0].slice(), g.hands[1].slice()],
+  hands: [g.hands[0].slice(), g.hands[1].slice()], table: [g.table[0].slice(), g.table[1].slice()],
 });
 
 // ---- armies ------------------------------------------------------------------------------------
@@ -164,12 +172,14 @@ export function armyAt(g: Game, side: Side, r: number): Stack {
 export const whiteHand = (g: Game): boolean => g.chr[SARUMAN]! >= 0;
 /** Can this group be moved by a Character die? */
 export const isLed = (g: Game, s: Stack): boolean => stackLeaders(s) > 0 || s.chars.length > 0 || (whiteHand(g) && s.eli[5]! > 0);
-export const strength = (s: Stack): number => stackUnits(s) + s.chars.reduce((t, i) => t + (CHARACTERS[i]!.captain ? 1 : 0), 0);
-export function leadership(g: Game, s: Stack, noNazgul = false, noGandalf = false): number {
-  let t = whiteHand(g) ? s.eli[5]! : 0;
-  for (let n = 0; n < N; n++) if (n !== SAURON || !noNazgul) t += s.ldr[n]!;
-  for (const i of s.chars) if (!(noNazgul && i === WITCH_KING) && !(noGandalf && i === GANDALF_WHITE)) t += CHARACTERS[i]!.leadership;
-  return t;
+/** Combat Strength. `silenced` characters add nothing. */
+export const strength = (s: Stack, silenced: readonly number[] = []): number =>
+  stackUnits(s) + s.chars.reduce((t, i) => t + (CHARACTERS[i]!.captain && !silenced.includes(i) ? 1 : 0), 0);
+export const nazgulLeadership = (s: Stack): number => s.ldr[SAURON]! + (s.chars.includes(WITCH_KING) ? 2 : 0);
+export function leadership(g: Game, s: Stack, noNazgul = false, silenced: readonly number[] = []): number {
+  let t = stackLeaders(s) + (whiteHand(g) ? s.eli[5]! : 0);
+  for (const i of s.chars) if (!silenced.includes(i)) t += CHARACTERS[i]!.leadership;
+  return noNazgul ? t - nazgulLeadership(s) : t;
 }
 
 // ---- questions the rules ask often ---------------------------------------------------------------
@@ -184,7 +194,7 @@ export const atWar = (g: Game, n: number): boolean => g.pol[n] === 3;
 export const isFree = (g: Game, side: Side, r: number): boolean =>
   g.siege[r] ? g.ctrl[r] !== side : g.ctrl[r] !== other(side) && unitsAt(g, other(side), r) === 0;
 /** Free for an army to move into: an empty enemy settlement counts too. */
-export const canEnter = (g: Game, side: Side, r: number): boolean => (g.siege[r] ? g.ctrl[r] !== side : unitsAt(g, other(side), r) === 0);
+export const canEnter = (g: Game, side: Side, r: number): boolean => !(side === SH && barred(g, r)) && (g.siege[r] ? g.ctrl[r] !== side : unitsAt(g, other(side), r) === 0);
 /** Under siege, and this side is the one inside. */
 export const besieged = (g: Game, side: Side, r: number): boolean => g.siege[r] === 1 && g.ctrl[r] === side;
 export const unconquered = (g: Game, r: number): boolean => g.ctrl[r] === HOME[r];
@@ -192,14 +202,55 @@ export const strongholdOf = (g: Game, side: Side, r: number): boolean => SET[r] 
 export const strongholdUnderSiegeBy = (g: Game, side: Side, r: number): boolean => g.siege[r] === 1 && g.ctrl[r] !== side;
 export const canCrownAragorn = (g: Game): boolean => ARAGORN_CITIES.includes(g.chr[STRIDER]!) && g.ctrl[g.chr[STRIDER]!] === FP;
 
+// ---- cards on the table ----------------------------------------------------------------------------
+/** Some cards on the table are lost when their condition is. */
+function holds(g: Game, card: number, side: Side): boolean {
+  const inside = (i: number) => g.chr[i] === IN_FELLOWSHIP;
+  if (side === FP) switch (card) {
+    case AXE_AND_BOW: return inside(GIMLI) || inside(LEGOLAS);
+    case HORN_OF_GONDOR: return inside(BOROMIR);
+    case WIZARDS_STAFF: return inside(GANDALF);
+    case LAST_BATTLE: { const r = g.chr[ARAGORN]!; return r >= 0 && unitsAt(g, FP, r) > 0 && !(NAT[r]! >= 0 && NAT[r]! < 5); }
+    default: return true;
+  }
+  if (card === PALANTIR || card === WORMTONGUE) return g.chr[SARUMAN]! >= 0;
+  return card !== DENETHORS_FOLLY || besieged(g, FP, MINAS_TIRITH);
+}
+export const couldStay = holds;
+export const onTable = (g: Game, side: Side, card: number): boolean => g.table[side].includes(card) && holds(g, card, side);
+export function offTable(g: Game, side: Side, card: number): void { const i = g.table[side].indexOf(card); if (i >= 0) g.table[side].splice(i, 1); }
+export function tidyTable(g: Game): void { for (const s of [FP, SH] as const) if (g.table[s].length) g.table[s] = g.table[s].filter((c) => holds(g, c, s)); }
+
+const ELVEN_REFUGES: readonly number[] = ['lorien', 'rivendell', 'grey_havens'].map(at);
+const TOMS_LAND: readonly number[] = ['old_forest', 'the_shire', 'buckland'].map(at);
+/** Regions the Shadow's armies may not enter or attack, because of a card. */
+export const barred = (g: Game, r: number): boolean =>
+  g.table[FP].length > 0 && ((ELVEN_REFUGES.includes(r) && onTable(g, FP, POWER_TOO_GREAT)) || (TOMS_LAND.includes(r) && onTable(g, FP, TOM_BOMBADIL)));
+
 // ---- politics --------------------------------------------------------------------------------------
+/** What woke or moved a nation: some cards care. */
+export type Cause = 'companion' | 'declared' | 'attacked' | 'entered' | 'other';
+/** Turn a nation to its active side. Wormtongue keeps Rohan asleep in most cases. */
+export function activate(g: Game, n: number, cause: Cause = 'other', r = -1): void {
+  if (g.act[n]) return;
+  if (n === ROHAN && g.table[SH].includes(WORMTONGUE)) {
+    const near = (cause === 'declared' || cause === 'attacked') && (r === EDORAS || r === HELMS_DEEP);
+    if (cause !== 'companion' && !near && onTable(g, SH, WORMTONGUE)) return;
+    offTable(g, SH, WORMTONGUE);
+  }
+  g.act[n] = 1;
+}
 export const canAdvance = (g: Game, n: number): boolean => g.pol[n]! < 2 || (g.pol[n] === 2 && g.act[n] === 1);
-export function advance(g: Game, n: number): void { if (canAdvance(g, n)) g.pol[n]!++; }
+export function advance(g: Game, n: number, cause: Cause = 'other'): void {
+  if (!canAdvance(g, n)) return;
+  g.pol[n]!++;
+  if (n < 5 && (cause === 'attacked' || cause === 'companion')) offTable(g, SH, THREATS);
+}
 
 /** An army has arrived in a region: wake the nation, take the settlement or begin the siege. */
 export function arrive(g: Game, side: Side, r: number): void {
   const n = NAT[r]!;
-  if (side === SH && n >= 0 && natSide(n) === FP) g.act[n] = 1;
+  if (side === SH && n >= 0 && natSide(n) === FP) activate(g, n, 'entered', r);
   if (g.ctrl[r] !== other(side) || g.siege[r]) return;
   if (unitsAt(g, other(side), r) === 0) capture(g, side, r);
   else { g.siege[r] = 1; trim(g, other(side), r, 5); }

@@ -2,8 +2,9 @@
 
 import { pick, type Rules } from './ask';
 import { FP, SH, other, type Side } from './board';
-import { choiceProblem, choices, drawCard, take, type Choice } from './actions';
-import { canEnterMordor, declareAt, enterMordor, guideOptions, journeys } from './hunt';
+import { choiceProblem, choices, take, type Choice } from './actions';
+import { drawCard } from './hand';
+import { canEnterMordor, declare, enterMordor, guideOptions, journeys } from './hunt';
 import { ARAGORN, GANDALF_WHITE, MOUTH, SARUMAN, WITCH_KING, companions, corrupt, victoryPoints, win, type Face, type Game } from './state';
 
 export const pool = (g: Game, side: Side): number =>
@@ -27,8 +28,8 @@ export function* turn(g: Game): Rules {
   // 2. The Fellowship: declare, change the Guide, enter Mordor.
   if (g.mordor < 0) {
     if (g.hidden) {
-      const at = yield* pick(FP, 'declare', [-1, ...journeys(g).map((j) => j.to)]);
-      if (at >= 0) declareAt(g, at);
+      const at = yield* pick(FP, 'declare', [-1, ...journeys(g, true).map((j) => j.to)]);
+      if (at >= 0) yield* declare(g, at);
     }
     if (canEnterMordor(g) && (yield* pick(FP, 'enter_mordor', [true, false]))) enterMordor(g);
   }
