@@ -139,6 +139,12 @@ describe('the history', () => {
     expect(JSON.stringify(s).length).toBeLessThan(600_000);
     expect(openSave({ v: 1, turns: [{ start: {}, log: [], shown: [] }] })).toBeNull();
     expect(openSave('nonsense')).toBeNull();
+    // A turn that no longer makes sense is played again from its start; the game is not lost.
+    const odd = JSON.parse(JSON.stringify(trimmed(t))) as Save, last = odd.turns[odd.turns.length - 1]!;
+    last.log = [{ a: { do: 'die', die: 'army', act: { a: 'attack', from: 0, to: 99, army: {} } }, h: 1 }];
+    const saved = openSave(odd)!;
+    expect(saved.g.turn).toBeGreaterThanOrEqual(again.g.turn - 1);
+    expect(saved.canUndo).toBe(true);
   });
 });
 

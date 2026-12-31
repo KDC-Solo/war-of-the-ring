@@ -132,3 +132,29 @@ test('plays several turns to the end of the list without a hitch', async ({ page
   }
   await expect(body(page)).toBeVisible();
 });
+
+test('cards let you choose exactly who goes: three Companions together, then part of an army', async ({ page }) => {
+  const playCard = async (name: RegExp, search: string) => {
+    await toMyTurn(page, ['Event', 'Event', 'Muster', 'Muster']);
+    await useDie(page, 'Event');
+    await page.getByRole('button', { name: 'Play an Event card' }).click();
+    await page.getByRole('searchbox').fill(search);
+    await page.getByRole('button', { name }).click();
+    await page.getByRole('button', { name: 'Play this card' }).click();
+  };
+  await go(page);
+  await playCard(/Gwaihir the Windlord/, 'gwaihir');
+  await expect(body(page).locator('h1')).toHaveText('Which Companions go?');
+  for (const who of ['Legolas', 'Gimli', 'Boromir']) await page.getByRole('button', { name: new RegExp(`^${who}`) }).click();
+  await tap(page, 'bree');
+  await page.getByRole('button', { name: 'Go to Bree' }).click();
+  await expect(page.locator('[data-piece=bree] .person')).toHaveCount(3);
+  await playCard(/Through a Day and a Night/, 'through a day');
+  await expect(body(page).locator('h1')).toHaveText('Which army?');
+  await tap(page, 'bree');
+  await tap(page, 'north_downs');
+  await page.getByRole('button', { name: 'Boromir', exact: true }).click();
+  await page.getByRole('button', { name: 'Go to North Downs' }).click();
+  await expect(page.locator('[data-piece=north_downs] .person')).toHaveCount(2);
+  await expect(page.locator('[data-piece=bree] .person')).toHaveCount(1);
+});

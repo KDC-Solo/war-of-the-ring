@@ -275,9 +275,15 @@ export function trimmed(t: Table, keep = 4): Save {
 }
 /** A game from storage or a file, or null if it is not one this version can play. */
 export function openSave(x: unknown): Table | null {
+  const s = x as Save;
+  if (!s || s.v !== 1 || !Array.isArray(s.turns) || s.turns.length === 0) return null;
+  // The answers of a turn are only taken out of the list once they work, so keep them safe while trying.
+  const last = s.turns[s.turns.length - 1]!, log = Array.isArray(last?.log) ? last.log.slice() : [];
+  try { return new Table(s); } catch { /* perhaps the rules were corrected since: see below */ }
   try {
-    const s = x as Save;
-    return s && s.v === 1 && Array.isArray(s.turns) && s.turns.length > 0 ? new Table(s) : null;
+    // Better to play this turn again than to lose the game.
+    s.turns = [...s.turns.slice(0, -1), { ...last, log: [] }];
+    return log.length ? new Table(s) : null;
   } catch { return null; }
 }
 export function loadGame(storage: Storage | undefined): Table | null {

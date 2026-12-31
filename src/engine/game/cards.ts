@@ -1,8 +1,8 @@
 // What the 96 Event cards do when played as events. (As Combat cards: see battle.ts.)
 
-import { attacks, canFly, march, marches, able, splits, type Attack, type March } from './army';
+import { attacks, canFly, groupProblem, march, marches, able, splits, type Attack, type March } from './army';
 import { pick, pickAny, rollDice, type Rules } from './ask';
-import { alarm, battle, casualties, loseLeaders, retreat, retreats } from './battle';
+import { alarm, attackProblem, battle, casualties, loseLeaders, retreat, retreats } from './battle';
 import {
   ADJ, COAST, DWARVES, EAST_EDGE, EDORAS, ELVES, FANGORN, FP, GONDOR, HOME, ISENGARD, LORIEN, MINAS_MORGUL, MINAS_TIRITH, NAT, NATS, NORTH, ORTHANC,
   RN, ROHAN, SAURON, SET, SETTLEMENTS, SH, SOUTHRONS, STRONGHOLD, at, other, type Side,
@@ -68,11 +68,55 @@ function* wound(g: Game, side: Side, r: number, hits: number, all: boolean): Rul
 }
 
 // ---- moving people ------------------------------------------------------------------------------------
-interface Group { chars: number[]; to: number }
+export interface Group { chars: number[]; to: number }
 const teams = (list: readonly number[]): number[][] => list.flatMap((a, i) => [[a], ...list.slice(i + 1).map((b) => [a, b])]);
 
+/** How a card lets Companions travel. */
+export interface Travel {
+  ask: 'travel';
+  extra?: number; level?: number; intoSiege?: boolean;
+  /** From the Fellowship, or from the map. */
+  inside: boolean; outside: boolean;
+  /** Those who have moved with this card already. */
+  moved?: number[];
+}
+/** Where a group of any size may go with a card. Empty: this group cannot go at all. */
+export function travelReach(g: Game, how: Travel, chars: readonly number[]): number[] {
+  const at = g.chr[chars[0] ?? -1];
+  if (at === undefined || new Set(chars).size !== chars.length || chars.some((i) => CHARACTERS[i]!.side !== FP || g.chr[i] !== at || how.moved?.includes(i))) return [];
+  const steps = (how.level ?? groupLevel(chars)) + (how.extra ?? 0);
+  if (at === IN_FELLOWSHIP) return !how.inside ? [] : g.mordor >= 0 ? [GONE] : reach(g, g.region, g.progress + steps, how.intoSiege);
+  return how.outside && at >= 0 ? reach(g, at, steps, how.intoSiege).filter((r) => r !== at) : [];
+}
+/** Which armies a card may move or send, when the person may choose the figures. */
+export type Host =
+  | { ask: 'host'; how: 'trek'; steps: number }
+  | { ask: 'host'; how: 'woses' }
+  | { ask: 'host'; how: 'help' };
+/** Why an answer that is not on a card's own list is against the rules, or null. */
+export function customProblem(g: Game, about: unknown, answer: unknown): string | null {
+  const a = about as Travel | Host | undefined;
+  if (!a || answer === null) return null;
+  if (a.ask === 'travel') { const x = answer as Group; return travelReach(g, a, x.chars).includes(x.to) ? null : 'They cannot get there.'; }
+  if (a.how === 'help') { const x = answer as Attack; return attackProblem(g, FP, x.from, x.to, x.army) ?? (x.from !== x.to && g.siege[x.to] && g.ctrl[x.to] === FP ? null : 'That army is not besieging a Stronghold.'); }
+  if (a.how === 'woses') { const x = answer as March; return NAT[x.from] !== ROHAN || !woses(g).includes(x.to) ? 'That way is not open.' : groupProblem(g, FP, x.from, x.army, [x.to]); }
+  const x = answer as Trek;
+  if (x.army.chars.length === 0) return 'A Companion must go with this army.';
+  if (x.path.length < 1 || x.path.length > a.steps || besieged(g, FP, x.from) || x.path.some((r, k) => !canEnter(g, FP, r) || !ADJ[k ? x.path[k - 1]! : x.from]!.includes(r))) return 'That way is not open.';
+  return groupProblem(g, FP, x.from, x.army, x.path);
+}
+/** Ask, and hold the answer to the rules. */
+function* choose<T>(g: Game, why: 'card_army' | 'card_companions', options: readonly T[], about: Travel | Host): Rules<T | undefined> {
+  if (!options.length) return undefined;
+  // Even one option on the list is a real choice: other figures could go.
+  const a = (yield { type: 'pick', side: FP, why, options, about }) as T;
+  const wrong = customProblem(g, about, a);
+  if (wrong) throw new Error(wrong);
+  return a;
+}
+
 /** One group leaves the Fellowship (`inside`) or moves on the map (`outside`). */
-function* sendGroup(g: Game, how: { extra?: number; level?: number; inside: boolean; outside: boolean; intoSiege?: boolean }): Rules {
+function* sendGroup(g: Game, how: Omit<Travel, 'ask'>): Rules {
   const steps = (chars: number[]) => (how.level ?? groupLevel(chars)) + (how.extra ?? 0);
   const options: Group[] = [];
   if (how.inside) for (const chars of teams(companions(g))) {
@@ -83,7 +127,7 @@ function* sendGroup(g: Game, how: { extra?: number; level?: number; inside: bool
     const from = g.chr[chars[0]!]!;
     if (chars.every((i) => g.chr[i] === from)) for (const to of reach(g, from, steps(chars), how.intoSiege)) if (to !== from) options.push({ chars, to });
   }
-  const x = yield* pickAny(FP, 'card_companions', options);
+  const x = yield* choose<Group>(g, 'card_companions', options, { ask: 'travel', ...how });
   if (!x) return;
   const left = g.chr[x.chars[0]!] === IN_FELLOWSHIP;
   if (x.to === GONE) for (const i of x.chars) g.chr[i] = GONE; else placeCompanions(g, x.chars, x.to);
@@ -98,7 +142,8 @@ function* moveCompanions(g: Game): Rules {
       const from = g.chr[chars[0]!]!;
       if (chars.every((i) => g.chr[i] === from)) for (const to of reach(g, from, groupLevel(chars))) if (to !== from) options.push({ chars, to });
     }
-    const x = yield* pick(FP, 'card_companions', options);
+    if (options.length === 1) return;
+    const x = yield* choose<Group | null>(g, 'card_companions', options, { ask: 'travel', inside: false, outside: true, moved: [...moved] });
     if (!x) return;
     placeCompanions(g, x.chars, x.to);
     x.chars.forEach((i) => moved.add(i));
@@ -127,7 +172,7 @@ const nazgulWithRing = (g: Game) => g.mordor < 0 && (nazgulAt(g, g.region) > 0 |
 const nazgulCount = (s: Stack) => s.ldr[SAURON]! + (s.chars.includes(WITCH_KING) ? 1 : 0);
 
 // ---- moving armies --------------------------------------------------------------------------------------
-interface Trek { from: number; army: Stack; path: number[] }
+export interface Trek { from: number; army: Stack; path: number[] }
 /** Moves of up to `steps` regions, picking up and dropping nobody on the way. */
 function treks(g: Game, side: Side, steps: number, starts: (r: number) => boolean, army: (s: Stack) => boolean, ends: (r: number, from: number) => boolean): Trek[] {
   const out: Trek[] = [];
@@ -347,7 +392,7 @@ const FREE_EFFECTS: Record<string, Effect> = {
   'The Red Arrow': { when: (g) => g.act[GONDOR] === 1, play: function* (g) { advance(g, ROHAN); yield* unitAndLeader(g, ROHAN, EDORAS); } },
   'Help Unlooked For': {
     when: (g) => helpers(g).length > 0,
-    play: function* (g) { const x = yield* pick(FP, 'card_army', helpers(g)); yield* battle(g, FP, x.from, x.to, x.army, { fewer: unitsAt(g, FP, x.to) }); },
+    play: function* (g) { const x = (yield* choose<Attack>(g, 'card_army', helpers(g), { ask: 'host', how: 'help' }))!; yield* battle(g, FP, x.from, x.to, x.army, { fewer: unitsAt(g, FP, x.to) }); },
   },
   'Paths of the Woses': {
     when: (g) => atWar(g, ROHAN) && ALL.some((r) => NAT[r] === ROHAN && unitsAt(g, FP, r) > 0) && woses(g).length > 0,
@@ -358,14 +403,14 @@ const FREE_EFFECTS: Record<string, Effect> = {
         if (stackUnits(army) === unitsAt(g, FP, from) && NATS[FP].some((n) => all.ldr[n]! > army.ldr[n]!)) continue;
         for (const to of woses(g)) if (unitsAt(g, FP, to) + stackUnits(army) <= 10) options.push({ from, to, army });
       }
-      const m = yield* pickAny(FP, 'card_army', options);
+      const m = yield* choose<March>(g, 'card_army', options, { ask: 'host', how: 'woses' });
       if (m) { moveStack(g, m.army, m.from, m.to); settle(g, m.from); arrive(g, FP, m.to); }
     },
   },
   'Through a Day and a Night': {
     when: (g) => abroad(g).some((i) => unitsAt(g, FP, g.chr[i]!) > 0),
     play: function* (g) {
-      const t = yield* pickAny(FP, 'card_army', treks(g, FP, 2, () => true, (s) => s.chars.length > 0, () => true));
+      const t = yield* choose<Trek>(g, 'card_army', treks(g, FP, 2, () => true, (s) => s.chars.length > 0, () => true), { ask: 'host', how: 'trek', steps: 2 });
       if (t) trek(g, FP, t);
     },
   },

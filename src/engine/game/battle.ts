@@ -113,6 +113,18 @@ export function retreat(g: Game, side: Side, from: number, to: number): void {
   settle(g, from);
 }
 
+/** Why this part of the winners cannot move in, or null. Nobody at all is fine. */
+export function advanceProblem(army: Stack, going: Stack): string | null {
+  const units = stackUnits(going);
+  let leaders = 0;
+  for (let n = 0; n < N; n++) {
+    if (going.reg[n]! > army.reg[n]! || going.eli[n]! > army.eli[n]! || going.ldr[n]! > army.ldr[n]! || Math.min(going.reg[n]!, going.eli[n]!, going.ldr[n]!) < 0) return 'Those figures are not there.';
+    if (n !== SAURON) leaders += army.ldr[n]! - going.ldr[n]!;
+  }
+  for (const i of going.chars) { if (!army.chars.includes(i)) return 'That character is not there.'; if (CHARACTERS[i]!.level === 0) return `${CHARACTERS[i]!.name} cannot move.`; }
+  if (units === 0) return stackLeaders(going) + going.chars.length > 0 ? 'Figures move in only with at least one unit.' : null;
+  return units === stackUnits(army) && leaders > 0 ? 'Leaders cannot stay behind without units.' : null;
+}
 /** Ways to move into a region just won: everyone, nobody, or leave part behind. */
 export function advanceOptions(army: Stack, leaveOne: boolean): Stack[] {
   const all = copyStack(army);
@@ -384,6 +396,8 @@ export function* battle(g: Game, attacker: Side, from: number, to: number, attac
     // Saruman can fight from Orthanc, but never leaves it.
     const free = copyStack(b.army); free.chars = free.chars.filter((i) => CHARACTERS[i]!.level > 0);
     const going = terms.relentless ? free : yield* pick(attacker, 'advance', advanceOptions(free, true), b);
+    const wrong = advanceProblem(b.army, going);
+    if (wrong) throw new Error(wrong);
     if (stackUnits(going) > 0) {
       moveStack(g, going, from, to);
       trim(g, attacker, to, 10);

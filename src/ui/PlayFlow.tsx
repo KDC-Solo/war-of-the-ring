@@ -6,14 +6,15 @@ import type { Figures } from '../engine/setup';
 import type { March } from '../engine/game/army';
 import type { Pick } from '../engine/game/ask';
 import type { Skill } from '../engine/game/bot';
-import { combatFits, type Battle, type Loss } from '../engine/game/battle';
+import { advanceProblem, combatFits, type Battle, type Loss } from '../engine/game/battle';
 import { ADJ, FP, MINAS_TIRITH, SH, at, regionName, type Side } from '../engine/game/board';
 import { CARDS, DENETHORS_FOLLY, pileOf } from '../engine/game/cardlist';
-import { cardProblem } from '../engine/game/cards';
-import { FACE_NAME, changes, describeChoice, idOf, items, nationName, reason, stackText, tileText, who, type Army, type Change, type Item } from '../engine/game/describe';
-import { DIE, onTable, stackUnits, victoryPoints, type Face, type Game, type Stack } from '../engine/game/state';
+import { cardProblem, customProblem, travelReach, type Travel } from '../engine/game/cards';
+import { FACE_NAME, changes, describeChoice, idOf, items, nationName, reason, tileText, who, type Army, type Change, type Item } from '../engine/game/describe';
+import { CHARACTERS, DIE, IN_FELLOWSHIP, armyAt, copyStack, emptyStack, onTable, stackUnits, victoryPoints, type Face, type Game, type Stack } from '../engine/game/state';
 import { possibleCards, type Stop } from '../engine/game/table';
 import { ActionPanel, type PanelProps } from './ActionPanel';
+import { ArmyEditor } from './ArmyEditor';
 import { ArmyRow } from './ArmyRow';
 import type { Marks } from './BoardMap';
 import { CardPicker } from './CardPicker';
@@ -205,7 +206,6 @@ function wording(q: Pick, g: Game): { title: string; hint?: string; label: (o: u
     case 'casualty': return { title: `You take ${about.hits} ${about.hits === 1 ? 'hit' : 'hits'} in ${regionName(about.region!)}`, hint: 'Choose what you lose.', label: (o) => lossText(o as Loss) };
     case 'press_on': return { title: b.kind === 'siege' ? 'Storm on?' : 'Press on?', hint: b.kind === 'siege' ? 'Another round costs you: an Elite becomes a Regular.' : 'If you go on, the enemy may retreat.', label: (o) => (o === null || o === false ? 'Stop the attack' : o === true ? 'Fight another round' : `Go on: ${lossText(o as Loss)}`) };
     case 'retreat': return { title: `Retreat from ${regionName(b.to)}?`, label: (o) => (o === -1 ? (b.round > 1 || b.army ? 'Stand and fight' : 'Into the Stronghold') : place(o)), region };
-    case 'advance': return { title: `${regionName(b.to)} is open: move in?`, label: (o) => { const s = o as Stack; return stackUnits(s) ? `Move in with ${stackText(s)}` : 'Stay where you are'; } };
     case 'hero': return { title: 'Whose Leadership do you give up?', label: (o) => who(o as number) };
     case 'slay': case 'heroic_death': return { title: q.why === 'slay' ? 'Whom do you slay?' : 'Heroic Death: who falls?', label: (o) => { const x = o as { leader?: number; character?: number } | null; return !x ? 'Nobody' : x.character !== undefined ? who(x.character) : x.leader === 6 ? 'A Nazgûl' : `A ${nationName(x.leader!)} Leader`; } };
     case 'use_table_card': return { title: `Use ${CARDS[FP][q.about as number]!.name}?`, hint: CARDS[FP][q.about as number]!.does, label: yes('Use it now', 'Keep it') };
@@ -225,6 +225,7 @@ function Question({ t, beat, q, onAnswer, onMarks, recap: before, reminder }: Pa
   if (q.why === 'combat_card' || q.why === 'next_card') return <CardQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
   if (q.why === 'card_companions' && q.options.some((o) => typeof o === 'object' && o !== null)) return <GroupQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
   if (q.why === 'card_army') return <ArmyQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
+  if (q.why === 'advance') return <AdvanceQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
   const w = wording(q, g), seen = new Set<string>();
   const options: Option[] = q.options.flatMap((value) => {
     const label = w.label(value), key = `${label as string}`;
@@ -287,51 +288,79 @@ function CardQuestion({ t, beat, q, onAnswer, onMarks, recap }: PanelProps & { q
   );
 }
 
-/** Companions who may go, then where. */
-function GroupQuestion({ q, beat, onAnswer, onMarks, recap }: PanelProps & { q: Pick; recap: ReactNode }) {
-  const groups = q.options.filter((o) => o !== null) as { chars: number[]; to: number }[];
-  const people = [...new Set(groups.flatMap((x) => x.chars))], [chars, setChars] = useState<number[]>([]), [to, setTo] = useState<number | null>(null);
-  const same = (l: number[]) => l.length === chars.length && l.every((i) => chars.includes(i));
-  const fits = groups.filter((x) => same(x.chars)), chosen = fits.find((x) => x.to === to) ?? (fits.length === 1 ? fits[0]! : null);
-  useLayoutEffect(() => { onMarks({ regions: fits.filter((x) => x.to >= 0).map((x) => idOf(x.to)), chosen: to === null ? [] : [idOf(to)], key: `group-${beat}-${chars.join()}`, pick: (id) => setTo(at(id)) }); }, [chars, to]);
+/** Companions who go with a card: any number who start together. Then where. */
+function GroupQuestion({ t, q, beat, onAnswer, onMarks, recap }: PanelProps & { q: Pick; recap: ReactNode }) {
+  const how = q.about as Travel, g = t.g;
+  const people = CHARACTERS.flatMap((_, i) => (travelReach(g, how, [i]).length ? [i] : [])), [chars, setChars] = useState<number[]>([]), [to, setTo] = useState<number | null>(null);
+  // On the Mordor Track there is nowhere to go: they leave the game.
+  const ends = chars.length ? travelReach(g, how, chars) : [], gone = ends.length === 1 && ends[0]! < 0, goal = gone ? ends[0]! : to !== null && ends.includes(to) ? to : null;
+  const from = chars.length ? g.chr[chars[0]!]! : null, start = from === IN_FELLOWSHIP ? g.region : from;
+  useLayoutEffect(() => {
+    onMarks({ regions: ends.filter((r) => r >= 0).map(idOf), chosen: goal === null || goal < 0 ? [] : [idOf(goal)], arrows: goal !== null && goal >= 0 && start !== null && start !== goal ? [[idOf(start), idOf(goal)]] : [], key: `group-${beat}-${chars.join()}`, pick: (id) => setTo(at(id)) });
+  }, [chars, to]);
+  const toggle = (i: number) => { setTo(null); setChars(chars.includes(i) ? chars.filter((c) => c !== i) : chars.length && g.chr[chars[0]!] !== g.chr[i] ? [i] : [...chars, i]); };
   return (
     <>
       <div className="panel-body" data-testid="question">
         {recap}
         <h1>Which Companions go?</h1>
-        <p className="say">{chars.length === 0 ? 'Choose one, or two together.' : to === null ? 'Now tap where they go.' : <>To <b>{regionName(to)}</b></>}</p>
-        <div className="chips">{people.map((i) => <button key={i} type="button" className="chip" aria-pressed={chars.includes(i)} onClick={() => { const l = chars.includes(i) ? chars.filter((c) => c !== i) : [...chars, i]; setChars(groups.some((x) => x.chars.length === l.length && l.every((k) => x.chars.includes(k))) || !l.length ? l : [i]); setTo(null); }}>{who(i)}</button>)}</div>
+        <p className="say">{chars.length === 0 ? 'Choose one or more who start together.' : gone ? 'In Mordor they can only leave the game.' : goal === null ? 'Now tap where they go.' : <>To <b>{regionName(goal)}</b></>}</p>
+        <div className="chips">{people.map((i) => <button key={i} type="button" className="chip" aria-pressed={chars.includes(i)} onClick={() => toggle(i)}>{who(i)}<small>{g.chr[i] === IN_FELLOWSHIP ? 'In the Fellowship' : regionName(g.chr[i]!)}</small></button>)}</div>
       </div>
       <footer className="panel-foot">
         {q.options.includes(null) && <button type="button" className="btn" onClick={() => onAnswer(null)}>Nobody else</button>}
-        <button type="button" className="btn primary" disabled={!chosen} onClick={() => onAnswer(chosen)}>{chosen && chosen.to >= 0 ? `Go to ${regionName(chosen.to)}` : 'Go'}</button>
+        <button type="button" className="btn primary" disabled={goal === null} onClick={() => onAnswer({ chars, to: goal })}>{goal !== null && goal >= 0 ? `Go to ${regionName(goal)}` : 'Go'}</button>
       </footer>
     </>
   );
 }
 
-/** Armies a card can move or send to battle: tap one, then its goal, then how many go. */
-function ArmyQuestion({ q, beat, onAnswer, onMarks, recap }: PanelProps & { q: Pick; recap: ReactNode }) {
+/** Armies a card can move or send to battle: tap one, then its goal, then choose exactly who goes. */
+function ArmyQuestion({ t, q, beat, onAnswer, onMarks, recap }: PanelProps & { q: Pick; recap: ReactNode }) {
   type Move = (March & { path?: undefined }) | { from: number; army: Stack; path: number[]; to?: undefined };
-  const moves = q.options.filter((o) => typeof o === 'object' && o !== null) as Move[], goal = (m: Move) => m.path ? m.path[m.path.length - 1]! : m.to!;
-  const [from, setFrom] = useState<number | null>(null), [to, setTo] = useState<number | null>(null), [pick, setPick] = useState<Move | null>(null);
+  const g = t.g, moves = q.options.filter((o) => typeof o === 'object' && o !== null) as Move[], goal = (m: Move) => m.path ? m.path[m.path.length - 1]! : m.to!;
+  const [from, setFrom] = useState<number | null>(null), [to, setTo] = useState<number | null>(null), [army, setArmy] = useState<Stack | null>(null);
   const starts = [...new Set(moves.map((m) => m.from))], ends = [...new Set(moves.filter((m) => m.from === from).map(goal))];
-  const fits = moves.filter((m) => m.from === from && goal(m) === to), chosen = pick && fits.includes(pick) ? pick : fits[0] ?? null;
+  const like = moves.find((m) => m.from === from && goal(m) === to) ?? null;
+  const chosen = like && army ? { ...like, army } : null, wrong = chosen ? customProblem(g, q.about, chosen) : null;
+  const aim = (r: number) => { setTo(r); setArmy(copyStack(moves.find((m) => m.from === from && goal(m) === r)!.army)); };
   useLayoutEffect(() => {
     onMarks({ regions: (from === null ? starts : ends).map(idOf), chosen: [from, to].flatMap((r) => (r === null ? [] : [idOf(r)])), arrows: from !== null && to !== null && from !== to ? [[idOf(from), idOf(to)]] : [],
-      focus: from === null ? undefined : [idOf(from), ...ADJ[from]!.map(idOf), ...ends.map(idOf)], key: `army-${beat}-${from}`, pick: (id) => { if (from === null) setFrom(at(id)); else setTo(at(id)); } });
+      focus: from === null ? undefined : [idOf(from), ...ADJ[from]!.map(idOf), ...ends.map(idOf)], key: `army-${beat}-${from}`, pick: (id) => { if (from === null) setFrom(at(id)); else aim(at(id)); } });
   }, [from, to]);
   return (
     <>
       <div className="panel-body" data-testid="question">
         {recap}
         <h1>Which army?</h1>
-        <p className="say">{from === null ? 'Tap an army.' : <><b>{regionName(from)}</b>{to === null ? '. Now tap where it goes.' : <> to <b>{regionName(to)}</b></>}<button type="button" className="link" onClick={() => { setFrom(null); setTo(null); }}>Other army</button></>}</p>
-        <div className="choices">{fits.map((m, i) => <button key={i} type="button" className="btn" aria-pressed={chosen === m} onClick={() => setPick(m)}>{stackText(m.army)}</button>)}</div>
+        <p className="say">{from === null ? 'Tap an army.' : <><b>{regionName(from)}</b>{to === null ? '. Now tap where it goes.' : <> to <b>{regionName(to)}</b></>}<button type="button" className="link" onClick={() => { setFrom(null); setTo(null); setArmy(null); }}>Other army</button></>}</p>
+        {from !== null && army && <ArmyEditor all={armyAt(g, FP, from)} value={army} onChange={setArmy} />}
+        {wrong && <p className="warn" role="status">{wrong}</p>}
       </div>
       <footer className="panel-foot">
         {q.options.includes(null) && <button type="button" className="btn" onClick={() => onAnswer(null)}>No army</button>}
-        <button type="button" className="btn primary" disabled={!chosen} onClick={() => onAnswer(chosen)}>{chosen ? `Go to ${regionName(goal(chosen))}` : 'Choose an army'}</button>
+        <button type="button" className="btn primary" disabled={!chosen || !!wrong} onClick={() => onAnswer(chosen)}>{to !== null ? `Go to ${regionName(to)}` : 'Choose an army'}</button>
+      </footer>
+    </>
+  );
+}
+
+/** You won the field: who moves in? */
+function AdvanceQuestion({ q, beat, onAnswer, onMarks, recap }: PanelProps & { q: Pick; recap: ReactNode }) {
+  const b = q.about as Battle, [going, setGoing] = useState<Stack>(() => copyStack(q.options[0] as Stack)), wrong = advanceProblem(b.army, going);
+  useLayoutEffect(() => { onMarks({ regions: [idOf(b.to)], arrows: [[idOf(b.from), idOf(b.to)]], focus: [idOf(b.from), idOf(b.to)], key: `advance-${beat}` }); }, [beat]);
+  return (
+    <>
+      <div className="panel-body" data-testid="question">
+        {recap}
+        <h1>{regionName(b.to)} is open: move in?</h1>
+        <p>Choose who moves in. The others stay in {regionName(b.from)}.</p>
+        <ArmyEditor all={b.army} value={going} onChange={setGoing} />
+        {wrong && <p className="warn" role="status">{wrong}</p>}
+      </div>
+      <footer className="panel-foot">
+        <button type="button" className="btn" onClick={() => onAnswer(emptyStack())}>Stay</button>
+        <button type="button" className="btn primary" disabled={!!wrong || stackUnits(going) === 0} onClick={() => onAnswer(going)}>Move in</button>
       </footer>
     </>
   );

@@ -46,6 +46,22 @@ export function march(g: Game, side: Side, moves: readonly March[]): void {
   for (const m of moves) { settle(g, m.from); trim(g, side, m.to, 10); arrive(g, side, m.to); }
 }
 
+/** Why this part of an army cannot leave for a place further on, or null. `path`: the regions it passes, the goal last. */
+export function groupProblem(g: Game, side: Side, from: number, army: Stack, path: readonly number[]): string | null {
+  const all = armyAt(g, side, from), to = path[path.length - 1]!;
+  let left = 0, leaders = 0;
+  if (stackUnits(army) === 0) return 'An army needs at least one unit.';
+  for (let n = 0; n < N; n++) {
+    const reg = all.reg[n]! - army.reg[n]!, eli = all.eli[n]! - army.eli[n]!, ldr = all.ldr[n]! - army.ldr[n]!;
+    if (Math.min(reg, eli, ldr, army.reg[n]!, army.eli[n]!, army.ldr[n]!) < 0) return 'Those figures are not there.';
+    left += reg + eli; if (n !== SAURON) leaders += ldr;
+    if (!atWar(g, n) && army.reg[n]! + army.eli[n]! + (n === SAURON ? 0 : army.ldr[n]!) > 0 && path.some((r) => NAT[r]! >= 0 && NAT[r] !== n)) return 'A nation that is not At War cannot cross another nation’s border.';
+  }
+  for (const i of army.chars) { if (!all.chars.includes(i)) return 'That character is not there.'; if (CHARACTERS[i]!.level === 0) return `${CHARACTERS[i]!.name} cannot move.`; }
+  if (side === FP && left === 0 && leaders > 0) return 'Leaders cannot stay behind without units.';
+  return unitsAt(g, side, to) + stackUnits(army) > 10 ? 'A region holds ten units at most.' : null;
+}
+
 // Armies can be split in thousands of ways. These lists hold the splits worth a thought: the whole
 // army, all but one unit, and half.
 

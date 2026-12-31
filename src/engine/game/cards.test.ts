@@ -310,6 +310,43 @@ describe('events', () => {
   });
 });
 
+describe('choosing exactly who goes', () => {
+  /** Answer the card's question with a choice that is not on its list. */
+  const choose = (g: Game, name: string, answer: unknown) => go(g, playCard(g, FP, id(FP, name)), { picks: { card_army: [answer], card_companions: [answer] } });
+  const some = (n: number, reg: number, eli = 0, ldr = 0, chars: number[] = []) => { const s = armyAt(bare(), FP, 0); s.reg[n] = reg; s.eli[n] = eli; s.ldr[n] = ldr; s.chars = chars; return s; };
+  it('any part of an army may march through a day and a night, but not every part', () => {
+    const set = () => { const g = bare(); war(g, GONDOR); put(g, GONDOR, 'minas_tirith', 4, 2, 1); g.chr[BOROMIR] = MINAS_TIRITH; return g; };
+    const g = set(), path = [at('lossarnach'), at('pelargir')];
+    choose(g, 'Through a Day and a Night', { from: MINAS_TIRITH, army: some(GONDOR, 1, 2, 0, [BOROMIR]), path });
+    expect([g.reg[i(GONDOR, 'pelargir')], g.eli[i(GONDOR, 'pelargir')], g.chr[BOROMIR], unitsAt(g, FP, MINAS_TIRITH)]).toEqual([1, 2, at('pelargir'), 3]);
+    check(g);
+    expect(() => choose(set(), 'Through a Day and a Night', { from: MINAS_TIRITH, army: some(GONDOR, 1), path })).toThrow(/Companion/);
+    expect(() => choose(set(), 'Through a Day and a Night', { from: MINAS_TIRITH, army: some(GONDOR, 9, 0, 0, [BOROMIR]), path })).toThrow(/not there/);
+    expect(() => choose(set(), 'Through a Day and a Night', { from: MINAS_TIRITH, army: some(GONDOR, 4, 2, 0, [BOROMIR]), path })).toThrow(/Leaders/);
+    expect(() => choose(set(), 'Through a Day and a Night', { from: MINAS_TIRITH, army: some(GONDOR, 1, 0, 0, [BOROMIR]), path: [at('dol_amroth')] })).toThrow(/way/);
+  });
+  it('three or more Companions may travel together', () => {
+    const g = newGame(1); g.progress = 1;
+    choose(g, 'I Will Go Alone', { chars: [LEGOLAS, GIMLI, MERRY], to: at('fords_of_bruinen') });
+    expect([LEGOLAS, GIMLI, MERRY].map((c) => g.chr[c])).toEqual(Array(3).fill(at('fords_of_bruinen')));
+    const far = newGame(1);
+    expect(() => choose(far, 'I Will Go Alone', { chars: [LEGOLAS, GIMLI, MERRY], to: MINAS_TIRITH })).toThrow(/cannot get there/);
+  });
+  it('the Woses guide as many as you like to Minas Tirith', () => {
+    const g = bare(); war(g, ROHAN); put(g, ROHAN, 'edoras', 3, 2, 1);
+    choose(g, 'Paths of the Woses', { from: EDORAS, to: MINAS_TIRITH, army: some(ROHAN, 0, 2, 1) });
+    expect([g.eli[i(ROHAN, 'minas_tirith')], g.ldr[i(ROHAN, 'minas_tirith')], g.reg[i(ROHAN, 'edoras')]]).toEqual([2, 1, 3]);
+    check(g);
+  });
+  it('after a victory any part of the army may move in', () => {
+    const set = () => { const g = bare(); war(g, NORTH); put(g, NORTH, 'dale', 3, 1, 1); put(g, SAURON, 'vale_of_the_carnen', 1); return g; };
+    const fightIt = (g: Game, going: unknown) => go(g, attack(g, FP, 'dale', 'vale_of_the_carnen'), { dice: [[6, 6, 6, 6], [1]], picks: { advance: [going] } });
+    const g = set(); fightIt(g, some(NORTH, 2, 0, 1));
+    expect([g.reg[i(NORTH, 'vale_of_the_carnen')], g.ldr[i(NORTH, 'vale_of_the_carnen')], unitsAt(g, FP, at('dale'))]).toEqual([2, 1, 2]);
+    expect(() => fightIt(set(), some(NORTH, 3, 1, 0))).toThrow(/Leaders/);
+  });
+});
+
 describe('Combat cards', () => {
   const field = (sh: [number, number, number], fp: [number, number, number]) => {
     const g = bare(); war(g, SAURON, NORTH); put(g, SAURON, 'dagorlad', ...sh); put(g, NORTH, 'noman_lands', ...fp); return g;
