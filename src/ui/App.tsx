@@ -147,7 +147,7 @@ function MenuSheet({ onClose, onNew }: { onClose: () => void; onNew: () => void 
         <button type="button" className="btn" onClick={() => setSure(true)}>New game</button>
       )}
       <h3>Credits</h3>
-      <p className="hint">The Shadow's turns, still to be built, will follow <a href="https://boardgamegeek.com/filepage/141333/queller-bot-solo-play" target="_blank" rel="noreferrer">Queller Bot</a> by Quitch (<a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noreferrer">CC BY-NC 4.0</a>).</p>
+      <p className="hint">The Shadow's turns are still to be built.</p>
       <p className="hint">Version {__APP_VERSION__}. An unofficial fan-made helper, not affiliated with Ares Games or Middle-earth Enterprises. You need the board game to play.</p>
     </Sheet>
   );
