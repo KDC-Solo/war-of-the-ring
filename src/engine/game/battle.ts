@@ -351,8 +351,8 @@ export function* battle(g: Game, attacker: Side, from: number, to: number, attac
   // Gandalf the White can give up his Leadership to cancel that of the Nazgûl.
   let noNazgul = false;
   const start = defenders(g, b);
-  const free = attacker === FP ? b.army : start, dark = attacker === FP ? start : b.army;
-  if (free.chars.includes(GANDALF_WHITE) && nazgulLeadership(dark) > 0) noNazgul = yield* pick(FP, 'white_rider', [true, false], b);
+  const white = attacker === FP ? b.army : start, dark = attacker === FP ? start : b.army;
+  if (white.chars.includes(GANDALF_WHITE) && nazgulLeadership(dark) > 0) noNazgul = yield* pick(FP, 'white_rider', [true, false], b);
 
   let open = false; // the region has been left to the attacker
   for (;;) {
@@ -381,7 +381,9 @@ export function* battle(g: Game, attacker: Side, from: number, to: number, attac
   settle(g, to);
   if (from !== to) settle(g, from);
   if (open && b.kind === 'field' && stackUnits(b.army) > 0) {
-    const going = terms.relentless ? b.army : yield* pick(attacker, 'advance', advanceOptions(b.army, true), b);
+    // Saruman can fight from Orthanc, but never leaves it.
+    const free = copyStack(b.army); free.chars = free.chars.filter((i) => CHARACTERS[i]!.level > 0);
+    const going = terms.relentless ? free : yield* pick(attacker, 'advance', advanceOptions(free, true), b);
     if (stackUnits(going) > 0) {
       moveStack(g, going, from, to);
       trim(g, attacker, to, 10);

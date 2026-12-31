@@ -7,11 +7,11 @@ import { COMPANIONS, REINFORCEMENTS, START } from '../engine/setup';
 import { finishSetup, isPlaced, placeAll, placeStart, unplaced, unplaceStart, type GameState } from '../engine/state';
 import type { Marks } from './BoardMap';
 import { ArmyRow } from './ArmyRow';
-import { DeckPicture, DicePicture, HuntPicture, PoliticsPicture, RingsPicture, TrackPicture } from './pictures';
+import { DeckPicture, DicePicture, PoliticsPicture, RingsPicture, TrackPicture } from './pictures';
 import { Icon, NationIcon } from './icons';
 import type { Game } from './useGame';
 
-const STEPS = ['Board and Fellowship', 'Companions and Rings', 'Free Peoples armies', 'Shadow armies', 'Political Track', 'Cards and Hunt tiles', 'Dice'] as const;
+const STEPS = ['Board and Fellowship', 'Companions and Rings', 'Free Peoples armies', 'Shadow armies', 'Political Track', 'Cards', 'Dice'] as const;
 export const SETUP_STEPS = STEPS.length;
 const ARMY_STEP: Record<number, readonly Nation[]> = { 2: FREE_NATIONS, 3: SHADOW_NATIONS };
 
@@ -35,11 +35,10 @@ const LINES: Record<number, Line[]> = {
     { id: 'active', text: <>The <b>Elves</b> and all <b>Shadow</b> nations go <b>Active</b> side up. The other Free Peoples go <b>Passive</b> side up.</> },
   ],
   5: [
-    { id: 'decks', text: <>Sort the Event cards by their backs into <b>4 decks</b>. Shuffle each one and put it on its space on the board.</>, picture: <DeckPicture /> },
-    { id: 'hunt', text: <>Put the 16 <b>beige Hunt tiles</b> in a cup.</>, picture: <HuntPicture /> },
-    { id: 'special', text: <>Set aside the <b>blue and red</b> Hunt tiles for later.</> },
+    { id: 'decks', text: <>Sort your <b>blue Event cards</b> by their backs into <b>2 decks</b>. Shuffle each one and put it on its space on the board.</>, picture: <DeckPicture /> },
+    { id: 'boxed', text: <>Leave the <b>red Event cards</b> and all <b>Hunt tiles</b> in the box. The app holds them for the Shadow.</> },
   ],
-  6: [{ id: 'dice', text: <>Take the starting dice. Put the other Action dice away for later.</>, picture: <DicePicture /> }],
+  6: [{ id: 'dice', text: <>Take your 4 blue Action dice and the Combat dice. The app rolls for the Shadow.</>, picture: <DicePicture /> }],
 };
 
 const firstOpen = (s: GameState, ns: readonly Nation[]): Nation => ns.find((n) => unplaced(s, [n]).length > 0) ?? ns[0]!;

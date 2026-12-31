@@ -4,9 +4,9 @@ import { NATIONS } from '../regions';
 import { ALL_FIGURES } from '../setup';
 import { chance, type Ask, type Pick, type Rules } from './ask';
 import { battle } from './battle';
-import { FP, HOME, N, NATS, RN, SET, SH, STRONGHOLD, at, type Side } from './board';
+import { FP, HOME, N, NATS, ORTHANC, RN, SET, SH, STRONGHOLD, at, type Side } from './board';
 import { HAND } from './hand';
-import { TILES, armyAt, newGame, unitsAt, type Game } from './state';
+import { SARUMAN, TILES, armyAt, newGame, unitsAt, type Game } from './state';
 
 /** Run rules with fixed dice and answers. Anything not given is rolled, or takes the first option. */
 export function go<T>(g: Game, rules: Rules<T>, given: { dice?: number[][]; tiles?: number[]; blind?: number[]; picks?: Partial<Record<Pick['why'], unknown[]>> } = {}): { result: T; asked: Ask[] } {
@@ -70,6 +70,7 @@ export function check(g: Game) {
     const seen = [...g.hands[side], ...g.table[side], ...g.piles[side][0], ...g.piles[side][1]];
     if (new Set(seen).size !== seen.length) bad('the same card twice');
   }
+  if (g.chr[SARUMAN]! >= 0 && g.chr[SARUMAN] !== ORTHANC) bad('Saruman left Orthanc');
   if (g.corruption < 0 || g.corruption > 12 || (g.corruption === 12 && g.winner !== SH)) bad(`corruption ${g.corruption}`);
   if (g.rings[FP] + g.rings[SH] > 3 || Math.min(...g.rings) < 0) bad('Elven Rings');
 }

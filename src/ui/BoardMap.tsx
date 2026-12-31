@@ -4,7 +4,6 @@
 import { memo, useEffect, useMemo, type ReactNode } from 'react';
 import { NATION_NAME, region, sideOf, type Nation } from '../engine/regions';
 import { units, type Figures } from '../engine/setup';
-import type { GameState } from '../engine/state';
 import { FIGURE_PATH, Icon, SETTLEMENT_PATH, type FigureKind } from './icons';
 import { AREA, AREAS, BORDERS, MAP_H, MAP_W, PEAKS, TREES, area, frontier, outlinePath, pathOf } from './mapGeometry';
 import { usePanZoom, type Box } from './usePanZoom';
@@ -19,6 +18,24 @@ export interface Marks {
   focus?: string[];
   /** The view moves only when this changes, not when a line is ticked. */
   key: string;
+  /** Regions already chosen, and moves drawn as arrows. */
+  chosen?: string[];
+  arrows?: [string, string][];
+  /** The lit regions are answers: tapping one gives it. */
+  pick?: (id: string) => void;
+}
+
+export type Army = Partial<Record<Nation, Figures>>;
+export interface Person { short: string; name: string; side: 'free' | 'shadow' }
+/** What the map shows. The setup has only armies and the Fellowship. */
+export interface BoardView {
+  armies: Record<string, Army>;
+  /** Defenders shut in by a siege. */
+  inside?: Record<string, Army>;
+  people?: Record<string, Person[]>;
+  /** Settlements in enemy hands. */
+  taken?: Record<string, 'free' | 'shadow'>;
+  fellowship: { region: string; mordor?: number };
 }
 
 /** A box round some regions, with room for the pieces near the edge. */
@@ -84,7 +101,6 @@ const Ground = memo(function Ground() {
 const figureList = (n: Nation, f: Figures): [FigureKind, number][] =>
   ([['regular', f.regular], ['elite', f.elite], [n === 'sauron' ? 'nazgul' : 'leader', f.leader]] as [FigureKind, number][]).filter(([, c]) => c > 0);
 
-type Army = Partial<Record<Nation, Figures>>;
 const entries = (a: Army) => Object.entries(a) as [Nation, Figures][];
 
 /** An army: a shield with its number of units from afar, every figure listed close up. */
@@ -118,6 +134,19 @@ function ArmyToken({ army, ghost, close }: { army: Army; ghost: boolean; close: 
   );
 }
 
+/** A curved arrow from one region to another. */
+function Arrow({ from: [x0, y0], to: [x1, y1], scale }: { from: readonly number[]; to: readonly number[]; scale: number }) {
+  const dx = x1! - x0!, dy = y1! - y0!, len = Math.hypot(dx, dy) || 1, bend = Math.min(26, len * 0.18);
+  const cx = (x0! + x1!) / 2 - (dy / len) * bend, cy = (y0! + y1!) / 2 + (dx / len) * bend;
+  // Leave room at both ends, so the arrow runs between the armies and does not cover them.
+  const ax = x1! - cx, ay = y1! - cy, al = Math.hypot(ax, ay) || 1, ux = ax / al, uy = ay / al, tip = Math.min(15 * scale, len * 0.3), h = 9 * scale;
+  const ex = x1! - ux * tip, ey = y1! - uy * tip;
+  const head = `M${n1(ex)} ${n1(ey)}L${n1(ex - ux * h - uy * h * 0.6)} ${n1(ey - uy * h + ux * h * 0.6)}L${n1(ex - ux * h + uy * h * 0.6)} ${n1(ey - uy * h - ux * h * 0.6)}Z`;
+  const bx = cx - x0!, by = cy - y0!, bl = Math.hypot(bx, by) || 1, off = Math.min(15 * scale, len * 0.3);
+  const line = `M${n1(x0! + (bx / bl) * off)} ${n1(y0! + (by / bl) * off)}Q${n1(cx)} ${n1(cy)} ${n1(ex - ux * h * 0.8)} ${n1(ey - uy * h * 0.8)}`;
+  return <g><path className="arrow-back" d={line} strokeWidth={7 * scale} /><path className="arrow-line" d={line} strokeWidth={4 * scale} /><path className="arrow-head" d={head} strokeWidth={1.4 * scale} /></g>;
+}
+
 /** Break a long name over two lines, as evenly as the words allow. */
 function twoLines(name: string): string[] {
   const cuts = [...name.matchAll(/ /g)].map((m) => m.index);
@@ -133,7 +162,7 @@ export function BoardMap({
   onSelect,
   children,
 }: {
-  state: GameState;
+  state: BoardView;
   marks: Marks | null;
   selected: string | null;
   onSelect: (id: string | null) => void;
@@ -149,11 +178,15 @@ export function BoardMap({
   }, [key, flyTo]);
 
   const lit = useMemo(() => new Set(marks?.regions ?? []), [marks]);
+  const chosen = marks?.chosen ?? [];
   const sel = selected ? region(selected) : null;
   const close = s >= 1.15;
   // Pieces keep a readable size from afar and grow more slowly than the map close up.
   const ps = s < 1 ? Math.min(2.1, 1 / s) : 1 / Math.sqrt(s);
   const fs = Math.min(11, Math.max(6.4, 11.5 / s));
+
+  /** Where a region's army stands, just above its name. */
+  const spot = (id: string) => { const [x, y] = area(id).label; return [x, y - fs * 0.75 - 11 * ps]; };
 
   const tap = (id: string | null) => (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -173,7 +206,7 @@ export function BoardMap({
                   key={a.id}
                   d={a.d}
                   data-region={a.id}
-                  className={`cell${lit.has(a.id) ? ' lit' : ''}${selected === a.id ? ' sel' : ''}${next ? ' next' : ''}`}
+                  className={`cell${lit.has(a.id) ? ' lit' : ''}${chosen.includes(a.id) ? ' chosen' : ''}${selected === a.id ? ' sel' : ''}${next ? ' next' : ''}`}
                   onClick={tap(a.id)}
                 >
                   <title>{region(a.id).name}</title>
@@ -194,7 +227,8 @@ export function BoardMap({
               const lines = full > (a.box.x1 - a.box.x0) * 0.86 ? twoLines(r.name) : [r.name];
               const wide = Math.max(...lines.map((l) => l.length)) * fs * 0.44;
               const named = (fs * s > 8.6 && wide < (a.box.x1 - a.box.x0) * 1.1) || selected === a.id || (lit.has(a.id) && s > 0.62);
-              const ring = state.fellowship.region === a.id;
+              const ring = (state.fellowship.mordor ?? -1) >= 0 ? a.id === 'gorgoroth' : state.fellowship.region === a.id;
+              const shut = state.inside?.[a.id], people = state.people?.[a.id], taken = state.taken?.[a.id];
               // Stacked upward from the name: army, then settlement.
               const armyAt = named ? y - fs * 0.75 - (close ? 9.5 : 12.5) * ps : y - 8;
               const homeAt = army ? (close ? armyAt - 10.5 * ps : null) : named ? y - fs * 0.95 : y;
@@ -209,6 +243,24 @@ export function BoardMap({
                   {army && (
                     <g transform={`translate(${x} ${armyAt}) scale(${ps})`}>
                       <ArmyToken army={army} ghost={!placed} close={close} />
+                    </g>
+                  )}
+                  {shut && (
+                    <g className="shut-in" transform={`translate(${x} ${armyAt - (close ? 21 : 25) * ps}) scale(${ps * 0.9})`}>
+                      <path className="wall" d="M-15 12V-13h5v4h5v-4h10v4h5v-4h5v25Z" />
+                      <ArmyToken army={shut} ghost={false} close={close} />
+                    </g>
+                  )}
+                  {taken && r.settlement && (
+                    <path className={`banner ${taken}`} transform={`translate(${x - (army ? (close ? 0 : 20) : 13) * ps} ${(homeAt ?? armyAt) - (army && close ? 9 : 3) * ps}) scale(${ps})`} d="M0 8V-10H11L8-6 11-2H0Z" />
+                  )}
+                  {people && (
+                    <g className="people" transform={`translate(${x} ${(named ? y + fs * (lines.length > 1 ? 1.5 : 0.6) : armyAt + 15 * ps) + 7 * ps}) scale(${ps})`}>
+                      {people.map((p, i) => (
+                        <g key={p.name} transform={`translate(${(i - (people.length - 1) / 2) * 15} 0)`} className={`person ${p.side}`}>
+                          <circle r="7" /><text y="3.4">{p.short}</text><title>{p.name}</title>
+                        </g>
+                      ))}
                     </g>
                   )}
                   {ring && (
@@ -226,6 +278,11 @@ export function BoardMap({
               );
             })}
           </g>
+          {marks?.arrows && (
+            <g className="arrows">
+              {marks.arrows.map(([a, b], i) => <Arrow key={i} from={spot(a)} to={spot(b)} scale={ps} />)}
+            </g>
+          )}
         </g>
       </svg>
       <div className="map-tools">

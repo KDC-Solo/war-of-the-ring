@@ -164,6 +164,11 @@ describe('battles', () => {
     const { asked } = go(g, attack(g, SH, 'dagorlad', 'noman_lands'), { dice: [[1], [1, 6]], picks: { white_rider: [true] } });
     expect(asked.filter((q) => q.type === 'dice')).toHaveLength(2);
   });
+  it('never take Saruman out of Orthanc', () => {
+    const g = bare(); war(g, ISENGARD); put(g, ISENGARD, 'orthanc', 5); put(g, ROHAN, 'fords_of_isen', 1); g.chr[SARUMAN] = ORTHANC;
+    go(g, attack(g, SH, 'orthanc', 'fords_of_isen'), { dice: [[6, 6, 6, 6, 6], [1]] });
+    expect([unitsAt(g, SH, at('fords_of_isen')), g.chr[SARUMAN]]).toEqual([5, ORTHANC]);
+  });
   it('split off figures that may not fight', () => {
     const g = bare(); war(g, SAURON); put(g, SAURON, 'dagorlad', 1); put(g, 7, 'dagorlad', 1); put(g, NORTH, 'noman_lands', 1);
     const act = choices({ ...g, dice: [[], ['army']] } as Game, SH).flatMap((c) => (c.do === 'die' && c.act.a === 'attack' ? [c.act] : []));

@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
-import { FREE_NATIONS, NATION_NAME, REGIONS, REGION_IDS, SHADOW_NATIONS, region, type Nation } from '../engine/regions';
-import { units } from '../engine/setup';
-import type { GameState } from '../engine/state';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { NATION_NAME, REGIONS, REGION_IDS, region } from '../engine/regions';
 import { BoardMap, type Marks } from './BoardMap';
-import { Icon, NationIcon, SettlementIcon } from './icons';
+import { boardView } from './boardView';
+import { Icon, SettlementIcon } from './icons';
+import { Begin, PlayFlow } from './PlayFlow';
 import { RegionCard } from './RegionCard';
 import { SetupFlow, placeByTap } from './SetupFlow';
 import { Sheet } from './Sheet';
 import { useGame } from './useGame';
+import { usePlay } from './usePlay';
 
 const THEME_KEY = 'wotr.theme';
 type Theme = 'light' | 'dark';
@@ -32,6 +33,7 @@ function useTheme() {
 export function App() {
   const game = useGame();
   const { s, commit } = game;
+  const play = usePlay();
   const { theme, flip } = useTheme();
   const [marks, setMarks] = useState<Marks | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -39,7 +41,11 @@ export function App() {
   const [sheet, setSheet] = useState<'menu' | 'find' | null>(null);
   const [folded, setFolded] = useState(false);
 
+  const view = useMemo(() => (play.table ? boardView(play.table.g) : s), [play.table, play.beat, s]);
+
   const select = (id: string | null) => {
+    // While something is being asked, the lit regions are the answers.
+    if (id && marks?.pick && !found && marks.regions.includes(id)) { setSelected(null); return marks.pick(id); }
     const placed = id && placeByTap(s, marks, id);
     if (placed) return commit(placed);
     setFound(null);
@@ -60,45 +66,20 @@ export function App() {
       <header className="ribbon">
         <span className="brand">War of the Ring <small>Solo</small></span>
         <button type="button" className="icon-btn" onClick={() => setSheet('find')} aria-label="Find a region"><Icon name="search" /></button>
-        <button type="button" className="icon-btn" onClick={game.undo} disabled={!game.canUndo} aria-label="Undo"><Icon name="undo" /></button>
+        <button type="button" className="icon-btn" onClick={play.table ? play.undo : game.undo} disabled={play.table ? !play.table.canUndo : !game.canUndo} aria-label="Undo"><Icon name="undo" /></button>
         <button type="button" className="icon-btn" onClick={flip} aria-label={theme === 'dark' ? 'Day colours' : 'Night colours'}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
         <button type="button" className="icon-btn" onClick={() => setSheet('menu')} aria-label="Menu"><Icon name="menu" /></button>
       </header>
-      <BoardMap state={s} marks={shown} selected={selected} onSelect={select} />
+      <BoardMap state={view} marks={shown} selected={selected} onSelect={select} />
       <aside className="panel" aria-label="Current step">
         <button type="button" className="fold" onClick={() => setFolded(!folded)} aria-expanded={!folded} aria-label={folded ? 'Show the current step' : 'Make room for the map'}>
-          <Icon name={folded ? 'up' : 'down'} size={18} />{folded && (s.stage === 'setup' ? 'Back to setup' : 'Show the armies')}
+          <Icon name={folded ? 'up' : 'down'} size={18} />{folded && (s.stage === 'setup' ? 'Back to setup' : 'Back to the game')}
         </button>
-        {s.stage === 'setup' ? <SetupFlow game={game} onMarks={setMarks} /> : <Ready s={s} />}
+        {s.stage === 'setup' ? <SetupFlow game={game} onMarks={setMarks} /> : play.table ? <PlayFlow play={play} onMarks={setMarks} /> : <Begin onStart={play.start} />}
       </aside>
-      {selected && <RegionCard id={selected} state={s} onClose={close} onGo={goTo} />}
+      {selected && <RegionCard id={selected} state={view} onClose={close} onGo={goTo} />}
       {sheet === 'find' && <FindSheet onClose={() => setSheet(null)} onPick={goTo} />}
-      {sheet === 'menu' && <MenuSheet onClose={() => setSheet(null)} onNew={() => { close(); game.restart(); setSheet(null); }} />}
-    </div>
-  );
-}
-
-/** Setup is done: both sides at a glance. */
-function Ready({ s }: { s: GameState }) {
-  const onBoard = (n: Nation) => Object.values(s.armies).reduce((t, a) => t + (a[n] ? units(a[n]) : 0), 0);
-  const table = (title: string, ns: readonly Nation[]) => (
-    <table>
-      <thead><tr><th scope="col">{title}</th><th scope="col">On the board</th><th scope="col">To come</th></tr></thead>
-      <tbody>
-        {ns.map((n) => (
-          <tr key={n}><th scope="row"><NationIcon nation={n} size={18} />{NATION_NAME[n]}</th><td>{onBoard(n)}</td><td>{units(s.reserve[n])}</td></tr>
-        ))}
-      </tbody>
-    </table>
-  );
-  return (
-    <div className="panel-body" data-testid="ready">
-      <p className="kicker">Setup finished</p>
-      <h1>The board is set</h1>
-      <p>Every army on your table is now on the map. Tap a region to see what stands there and which borders are open.</p>
-      {table('Free Peoples', FREE_NATIONS)}
-      {table('Shadow', SHADOW_NATIONS)}
-      <p className="hint">Numbers count army units. The Shadow's turns are not in the app yet: they are the next part to be built.</p>
+      {sheet === 'menu' && <MenuSheet onClose={() => setSheet(null)} onNew={() => { close(); play.end(); game.restart(); setSheet(null); }} />}
     </div>
   );
 }
@@ -134,6 +115,8 @@ function MenuSheet({ onClose, onNew }: { onClose: () => void; onNew: () => void 
         <li><svg viewBox="0 0 44 14" width="44" height="14"><path className="k-river-b" d="M2 9 14 5l14 5 14-5" /><path className="k-river" d="M2 9 14 5l14 5 14-5" /></svg>River: you can cross it too</li>
         <li><svg viewBox="0 0 44 14" width="44" height="14"><path className="k-ridge" d="M2 10 14 6l14 5 14-5" /></svg>Mountains: no way across</li>
         <li><svg viewBox="-22 -14 44 28" width="44" height="28"><g className="army free"><path className="plate" d="M-9.5-10.5H9.5V1C9.5 7 5 10.5 0 12.5-5 10.5-9.5 7-9.5 1Z" /><text className="army-n" y="4.5">3</text><circle className="army-led" cx="9.5" cy="-10.5" r="3.3" /></g></svg>Army: its number of units. A gold dot means a Leader or Nazgûl.</li>
+        <li><svg viewBox="-22 -22 44 38" width="44" height="38"><path className="banner shadow" d="M-8 10V-14H8L4-8 8-2H-8Z" /></svg>Settlement held by the enemy</li>
+        <li><svg viewBox="-22 -12 44 24" width="44" height="24"><g className="person free" transform="translate(-9 0)"><circle r="7" /><text y="3.4">St</text></g><g className="person shadow" transform="translate(9 0)"><circle r="7" /><text y="3.4">WK</text></g></svg>Companions and Minions, by their initials</li>
         <li className="key-homes"><SettlementIcon kind="stronghold" />Stronghold<SettlementIcon kind="city" />City<SettlementIcon kind="town" />Town</li>
       </ul>
       <h3>Game</h3>
@@ -146,8 +129,7 @@ function MenuSheet({ onClose, onNew }: { onClose: () => void; onNew: () => void 
       ) : (
         <button type="button" className="btn" onClick={() => setSure(true)}>New game</button>
       )}
-      <h3>Credits</h3>
-      <p className="hint">The Shadow's turns are still to be built.</p>
+      <h3>About</h3>
       <p className="hint">Version {__APP_VERSION__}. An unofficial fan-made helper, not affiliated with Ares Games or Middle-earth Enterprises. You need the board game to play.</p>
     </Sheet>
   );

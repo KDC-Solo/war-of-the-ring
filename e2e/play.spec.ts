@@ -1,0 +1,119 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const errors: string[] = [];
+/** Start from a finished setup, so each test goes straight to the game. */
+test.beforeEach(async ({ page }) => {
+  errors.length = 0;
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto('/');
+  for (let i = 0; i < 13; i++) await page.locator('.panel-foot .primary').click();
+  await expect(page.getByTestId('ready')).toBeVisible();
+});
+test.afterEach(async ({ page }) => {
+  expect(errors).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+const body = (page: Page) => page.locator('.panel-body');
+const go = (page: Page) => page.locator('.panel-foot .primary').click();
+/** Get past whatever is asked until it is your turn with these dice. */
+async function toMyTurn(page: Page, dice: string[] = ['Character', 'Muster', 'Will of the West', 'Event']) {
+  for (let i = 0; i < 40; i++) {
+    const id = await body(page).getAttribute('data-testid');
+    if (id === 'your-turn') return;
+    if (id === 'roll') {
+      if (await page.getByText('blue Action').count()) { for (const d of dice) await page.locator('.face-keys').getByRole('button', { name: d, exact: true }).click(); await page.getByRole('button', { name: 'Use these' }).click(); }
+      else await page.getByRole('button', { name: 'Roll for me' }).click();
+    } else if (id === 'shadow-move') await go(page);
+    else await answer(page);
+  }
+  throw new Error('It never became my turn');
+}
+async function answer(page: Page) {
+  const h = await body(page).locator('h1').innerText(), choice = page.locator('.choices .btn').first();
+  if (await choice.count()) await choice.click(); else return page.locator('.panel-foot .btn').first().click();
+  const foot = page.locator('.panel-foot .primary');
+  if ((await body(page).locator('h1').innerText()) === h && await foot.count() && await foot.isEnabled()) await foot.click();
+}
+const useDie = (page: Page, name: string) => page.getByRole('group', { name: 'Your dice' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
+const tap = (page: Page, id: string) => page.locator(`[data-region=${id}]`).dispatchEvent('click');
+
+test('starts the first turn, takes real dice, and moves the Fellowship', async ({ page }) => {
+  await go(page);
+  await expect(page.getByText('Draw 1 Character card.')).toBeVisible();
+  await toMyTurn(page);
+  await useDie(page, 'Character');
+  await page.getByRole('button', { name: 'Move the Fellowship' }).click();
+  await go(page);
+  await expect(page.getByTestId('score')).toContainText('+1');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByTestId('score')).toContainText('+0');
+});
+
+test('shows the Shadow’s move and what to change on the board, and survives a reload', async ({ page }) => {
+  await go(page);
+  await toMyTurn(page);
+  await useDie(page, 'Event');
+  await page.getByRole('button', { name: 'Draw an Event card' }).click();
+  await page.getByRole('button', { name: 'Strategy deck' }).click();
+  await go(page);
+  await expect(page.getByTestId('shadow-move')).toBeVisible();
+  const title = await body(page).locator('h1').innerText();
+  await page.reload();
+  await expect(body(page).locator('h1')).toHaveText(title);
+  await go(page);
+  await expect(page.getByTestId('shadow-move').getByRole('heading', { name: title })).toHaveCount(0);
+});
+
+test('moves an army by tapping the map', async ({ page }) => {
+  await go(page);
+  await toMyTurn(page, ['Muster/Army', 'Muster', 'Muster', 'Event']);
+  await useDie(page, 'Muster/Army');
+  await page.getByRole('button', { name: 'Move armies' }).click();
+  await page.waitForTimeout(500);
+  await tap(page, 'edoras');
+  await tap(page, 'folde');
+  await page.getByRole('button', { name: 'One less Rohan Regular' }).click();
+  await page.getByRole('button', { name: 'Move a second army too' }).click();
+  await tap(page, 'minas_tirith');
+  await tap(page, 'lossarnach');
+  await expect(page.locator('.arrow-line')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Move both armies' }).click();
+  await expect(page.locator('[data-piece=folde] .army')).toHaveCount(1);
+  await expect(page.locator('[data-piece=minas_tirith] .army')).toHaveCount(0);
+});
+
+test('plays a real card the app knew nothing about', async ({ page }) => {
+  await go(page);
+  await toMyTurn(page);
+  await useDie(page, 'Event');
+  await page.getByRole('button', { name: 'Play an Event card' }).click();
+  await page.getByRole('searchbox').fill('eomer');
+  await page.getByRole('button', { name: /Éomer, Son of Éomund/ }).click();
+  await page.getByRole('button', { name: 'Play this card' }).click();
+  await expect(body(page).locator('h1')).toHaveText('Choose a region');
+  await tap(page, 'edoras');
+  await go(page);
+  await page.getByRole('button', { name: /An Elite in Edoras/ }).click();
+  // The Shadow may already have moved, but Edoras keeps its new Elite and Leader.
+  await expect(page.locator('[data-piece=edoras] .army')).toHaveCount(1);
+});
+
+test('plays several turns to the end of the list without a hitch', async ({ page }) => {
+  test.setTimeout(60_000);
+  await go(page);
+  for (let i = 0; i < 60; i++) {
+    const id = await body(page).getAttribute('data-testid');
+    if (id === 'over') break;
+    if (id === 'your-turn') {
+      if (!(await page.locator('.kinds button').count())) await page.locator('.dice-row-pick button').first().click();
+      const move = page.getByRole('button', { name: /^(Move|Hide) the Fellowship/ });
+      await (await move.count() ? move.first() : page.getByRole('button', { name: 'Set the die aside' })).click();
+      await go(page);
+    } else if (id === 'roll') await page.getByRole('button', { name: 'Roll for me' }).click();
+    else if (id === 'shadow-move') await go(page);
+    else await answer(page);
+  }
+  await expect(body(page)).toBeVisible();
+});

@@ -17,17 +17,13 @@ const next = (page: Page) => page.locator('.panel-foot .primary').click();
 const solid = (page: Page) => page.locator('.army:not(.ghost)');
 
 test('walks through the whole setup, survives a reload, and works offline', async ({ page, context }) => {
-  const titles = ['Board and Fellowship', 'Companions and Rings', 'Dwarves', 'Elves', 'Gondor', 'The North', 'Rohan', 'Isengard', 'Sauron', 'Southrons & Easterlings', 'Political Track', 'Cards and Hunt tiles', 'Dice'];
+  const titles = ['Board and Fellowship', 'Companions and Rings', 'Dwarves', 'Elves', 'Gondor', 'The North', 'Rohan', 'Isengard', 'Sauron', 'Southrons & Easterlings', 'Political Track', 'Cards', 'Dice'];
   for (const t of titles) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(t);
     await next(page);
   }
   await expect(page.getByTestId('ready')).toBeVisible();
   await expect(solid(page)).toHaveCount(35);
-  const row = (n: string) => page.getByRole('row', { name: new RegExp(`^${n}`) });
-  await expect(row('Sauron').locator('td')).toHaveText(['30', '12']);
-  await expect(row('Gondor').locator('td')).toHaveText(['10', '10']);
-
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload();
   await expect(solid(page)).toHaveCount(35);

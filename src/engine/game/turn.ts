@@ -1,10 +1,10 @@
 // The six phases of a turn (rulebook pages 18-21) and the end of the game (page 44).
 
 import { pick, type Rules } from './ask';
-import { FP, SH, other, type Side } from './board';
+import { FP, NAT, SH, other, type Side } from './board';
 import { choiceProblem, choices, take, type Choice } from './actions';
 import { drawCards } from './hand';
-import { canEnterMordor, declare, enterMordor, guideOptions, journeys } from './hunt';
+import { canEnterMordor, declare, enterMordor, freeHaven, guideOptions, journeys } from './hunt';
 import { ARAGORN, GANDALF_WHITE, MOUTH, SARUMAN, WITCH_KING, companions, corrupt, victoryPoints, win, type Face, type Game } from './state';
 
 export const pool = (g: Game, side: Side): number =>
@@ -27,7 +27,9 @@ export function* turn(g: Game): Rules {
 
   // 2. The Fellowship: declare, change the Guide, enter Mordor.
   if (g.mordor < 0) {
-    if (g.hidden) {
+    // Declaring on the spot matters only in a haven, to heal or to wake its nation.
+    const useful = g.progress > 0 || (freeHaven(g, g.region) && (g.corruption > 0 || !g.act[NAT[g.region]!]));
+    if (g.hidden && useful) {
       const at = yield* pick(FP, 'declare', [-1, ...journeys(g, true).map((j) => j.to)]);
       if (at >= 0) yield* declare(g, at);
     }

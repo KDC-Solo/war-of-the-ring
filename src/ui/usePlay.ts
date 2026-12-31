@@ -1,0 +1,25 @@
+// The game in progress. The Table changes in place, so a counter tells React when to draw again.
+
+import { useCallback, useState } from 'react';
+import { Table, loadGame, saveGame } from '../engine/game/table';
+
+const store = () => { try { return globalThis.localStorage; } catch { return undefined; } };
+
+export function usePlay() {
+  const [table, setTable] = useState<Table | null>(() => loadGame(store()));
+  const [beat, setBeat] = useState(0);
+  const [trouble, setTrouble] = useState<string | null>(null);
+
+  const act = useCallback((t: Table, f: () => void) => {
+    try { f(); setTrouble(null); } catch (e) { setTrouble(e instanceof Error ? e.message : 'That did not work.'); }
+    saveGame(t, store());
+    setBeat((b) => b + 1);
+  }, []);
+  const start = useCallback(() => { const t = Table.start(Math.floor(Math.random() * 2 ** 31)); saveGame(t, store()); setTable(t); setBeat(0); }, []);
+  const end = useCallback(() => { saveGame(null, store()); setTable(null); setTrouble(null); }, []);
+  const answer = useCallback((a: unknown, card?: number) => { if (table) act(table, () => table.answer(a, card)); }, [table, act]);
+  const roll = useCallback(() => { if (table) act(table, () => table.rollForMe()); }, [table, act]);
+  const undo = useCallback(() => { if (table) act(table, () => table.undo()); }, [table, act]);
+  return { table, beat, trouble, start, end, answer, roll, undo };
+}
+export type Play = ReturnType<typeof usePlay>;
