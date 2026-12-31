@@ -106,6 +106,10 @@ export function SetupFlow({ game, onMarks }: { game: Game; onMarks: (m: Marks | 
             ))}
           </div>
         )}
+        <div className="skip">
+          <button type="button" className="btn" onClick={() => commit(finishSetup(placeAll(s, [...FREE_NATIONS, ...SHADOW_NATIONS])))}>Skip setup</button>
+          <span className="hint">If your board is ready. {step > 0 && <>You play {side === 'free' ? 'the Free Peoples' : 'the Shadow'}.</>}</span>
+        </div>
         {nations && nation ? (
           <>
             <div className="tabs" role="tablist" aria-label="Nations">

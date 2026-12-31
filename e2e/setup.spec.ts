@@ -144,3 +144,18 @@ test('the map follows the finger, even when all of it is on screen', async ({ pa
   for (const by of [-150, -150]) expect(Math.abs((await drag(by, 0))[0]! - by)).toBeLessThan(3);
   await expect(page.getByTestId('region-card')).toHaveCount(0);
 });
+
+test('setup can be skipped at once or halfway, and undo brings it back', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /^The Shadow/ }).click();
+  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await expect(page.getByTestId('ready')).toContainText('You play the Shadow');
+  await expect(page.locator('[data-piece=orthanc] .army')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Undo' }).first().click();
+  await expect(page.getByTestId('setup')).toBeVisible();
+  for (let i = 0; i < 4; i++) await next(page);
+  await page.getByRole('button', { name: 'Skip setup' }).click();
+  await expect(page.getByTestId('ready')).toContainText('You play the Shadow');
+  await next(page);
+  await expect(page.locator('.panel-body h1')).toHaveText('How many dice do you set aside to hunt?');
+});
