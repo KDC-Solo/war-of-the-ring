@@ -35,6 +35,8 @@ export interface Habits {
   decay: number; walls: number;
   /** The race: victory points the Shadow gains a turn, steps the Fellowship makes a turn, and how sure we are of both. */
   conquest: number; pace: number; doubt: number;
+  /** Victory points the Free Peoples could win a turn by storming the Shadow's Strongholds (four are enough). */
+  raid: number;
   /** Extra points for moving or hiding the Fellowship: steps lost today are never made up. */
   hurry: number;
   huntDice: number; mordorDice: number; willCost: number; flexCost: number; ringCost: number;
@@ -54,7 +56,7 @@ export const MINDS: Record<Side, Mind> = {
     },
     habits: {
       decay: 0.249, walls: 1.44, conquest: 0.956, pace: 2.31, doubt: 4.76, huntDice: 0.851, mordorDice: 3.46, willCost: 3.81, flexCost: 0.265,
-      ringCost: 3.17, hurry: 2.21,
+      ringCost: 3.17, hurry: 2.21, raid: 0.2,
     },
   },
   // The Shadow
@@ -68,7 +70,7 @@ export const MINDS: Record<Side, Mind> = {
     },
     habits: {
       decay: 0.36, walls: 3.32, conquest: 0.396, pace: 1.39, doubt: 2.19, huntDice: 1.1, mordorDice: 1.67, willCost: 2.2, flexCost: 0.872,
-      ringCost: 6.95, hurry: 1.03,
+      ringCost: 6.95, hurry: 1.03, raid: 0.2,
     },
   },
 };
@@ -151,7 +153,10 @@ export function features(g: Game, h: Habits): Float64Array {
   const togo = (g.mordor >= 0 ? 5 - g.mordor : 5 + Math.max(0, ROAD[g.region]! - g.progress)) + (g.hidden ? 0 : 0.7);
   const journey = togo / h.pace, conquest = Math.max(0, 10 - vs - 0.3 * grip[SH]! - 0.15 * threat[SH]!) / h.conquest;
   const stopped = 1 / (1 + Math.exp((conquest - journey) / h.doubt));
-  const free = Math.min(0.995, Math.max(0.005, survival(g, togo) * (1 - stopped)));
+  // The Free Peoples win by the Ring, or by storming an ill-guarded Shadow first.
+  const raid = Math.max(0, 4 - vf - 0.5 * grip[FP]! - 0.2 * threat[FP]!) / Math.max(0.01, h.raid);
+  const stormed = 0.95 / (1 + Math.exp((raid - conquest) / h.doubt));
+  const free = Math.min(0.995, Math.max(0.005, 1 - (1 - survival(g, togo) * (1 - stopped)) * (1 - stormed)));
 
   let j = 0;
   F[j++] = Math.log((1 - free) / free); F[j++] = g.hidden ? 0 : 1; F[j++] = shield;

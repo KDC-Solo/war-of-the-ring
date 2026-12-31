@@ -5,11 +5,10 @@ import type { Side } from './board';
 import { offTable, onTable, type Game } from './state';
 
 export const HAND = 6;
-export function* drawCard(g: Game, side: Side, pile: 0 | 1): Rules {
-  const card = g.piles[side][pile].pop();
-  if (card === undefined) return;
+/** Draw one card from each pile named. Every card is drawn before any is discarded. */
+export function* drawCards(g: Game, side: Side, ...piles: (0 | 1)[]): Rules {
   const hand = g.hands[side];
-  hand.push(card);
+  for (const p of piles) { const card = g.piles[side][p].pop(); if (card !== undefined) hand.push(card); }
   while (hand.length > HAND) hand.splice(hand.indexOf(yield* pick(side, 'discard', hand.slice())), 1);
 }
 

@@ -8,7 +8,7 @@ import {
 } from './board';
 import { CARDS, DENETHORS_FOLLY, PALANTIR, POWER_TOO_GREAT, THREATS, TOM_BOMBADIL, pileOf } from './cardlist';
 import { cardProblem, nazgulPlans, playCard } from './cards';
-import { drawCard } from './hand';
+import { drawCards } from './hand';
 import { groupLevel, moveFellowship, newGuide, placeCompanions, reach, separateReach } from './hunt';
 import {
   ARAGORN, BOROMIR, CHARACTERS, DIE, GANDALF, GANDALF_WHITE, GIMLI, GONE, IN_FELLOWSHIP, LEGOLAS, MOUTH, SARUMAN, STRIDER, WAITING, WITCH_KING,
@@ -245,7 +245,7 @@ export function* perform(g: Game, side: Side, act: Act): Rules {
         g.reg[i]! -= 2; g.resR[ISENGARD]! += 2; g.eli[i]! += 2; g.resE[ISENGARD]! -= 2;
       } else for (const r of voiceSettlements(g)) if (g.resR[ISENGARD]! > 0) { g.resR[ISENGARD]!--; g.reg[ISENGARD * RN + r]!++; }
       return;
-    case 'draw': return yield* drawCard(g, side, act.pile);
+    case 'draw': return yield* drawCards(g, side, act.pile);
     case 'gandalf': g.chr[GANDALF] = GONE; return placeCompanions(g, [GANDALF_WHITE], act.region);
     case 'aragorn': { const r = g.chr[STRIDER]!; g.chr[STRIDER] = GONE; return placeCompanions(g, [ARAGORN], r); }
     case 'envoy': return advance(g, envoyNation(g, act.who)!, 'companion');
@@ -322,8 +322,8 @@ export function* take(g: Game, side: Side, c: Choice): Rules<boolean> {
   const palantir = side === SH && onTable(g, SH, PALANTIR);
   yield* perform(g, side, c.act);
   if (c.act.a === 'card' && as === 'event' && g.winner < 0) {
-    if (side === FP && g.guide === GANDALF && (yield* pick(FP, 'guide_draw', [true, false], c.act.card))) yield* drawCard(g, FP, pileOf(c.act.card));
-    if (palantir) { const pile = yield* pickAny(SH, 'draw_from', ([0, 1] as const).filter((x) => g.piles[SH][x].length)); if (pile !== undefined) yield* drawCard(g, SH, pile); }
+    if (side === FP && g.guide === GANDALF && (yield* pick(FP, 'guide_draw', [true, false], c.act.card))) yield* drawCards(g, FP, pileOf(c.act.card));
+    if (palantir) { const pile = yield* pickAny(SH, 'draw_from', ([0, 1] as const).filter((x) => g.piles[SH][x].length)); if (pile !== undefined) yield* drawCards(g, SH, pile); }
   }
   tidyTable(g);
   return true;

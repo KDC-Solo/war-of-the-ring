@@ -8,7 +8,7 @@ import {
   RN, ROHAN, SAURON, SET, SETTLEMENTS, SH, SOUTHRONS, STRONGHOLD, at, other, type Side,
 } from './board';
 import { CARDS, LAST_BATTLE, STAYS, pileOf } from './cardlist';
-import { drawCard } from './hand';
+import { drawCards } from './hand';
 import {
   GOLLUM, addSpecialTile, drawTile, groupLevel, huntRoll, loseCompanion, moveFellowship, newGuide, placeCompanions, pullTile, reach, reveal, stripCard,
 } from './hunt';
@@ -202,8 +202,8 @@ const ents: Effect = {
     if (next >= 0) yield* playCard(g, FP, next);
   },
 };
-/** The Fellowship is on the road, not in a settlement of the Free Peoples. */
-const inTheWild = (g: Game) => g.mordor >= 0 || !(HOME[g.region] === FP && g.ctrl[g.region] === FP);
+/** The Fellowship is on the road, not in a settlement of the Free Peoples (whoever holds it now). */
+const inTheWild = (g: Game) => g.mordor >= 0 || HOME[g.region] !== FP;
 const tracked = (g: Game) => g.mordor < 0 && g.progress >= 1;
 const siegeAttacks = (g: Game, fits: (s: Stack) => boolean) => attacks(g, SH).filter((x) => x.from === x.to && fits(x.army));
 const longSiege = (fits: (s: Stack) => boolean, ready: (g: Game) => boolean): Effect => ({
@@ -227,7 +227,7 @@ const joinArmy = (n: number): Effect => ({
   when: (g) => atWar(g, n) && ALL.some((r) => unitsAt(g, SH, r) > 0),
   play: function* (g) { yield* raiseUnit(g, SH, n, yield* pick(SH, 'card_region', ALL.filter((r) => unitsAt(g, SH, r) > 0))); },
 });
-const elvesTo = (r: number, n = ELVES): Effect => ({ play: function* (g) { yield* raiseUnit(g, FP, n, r); yield* drawCard(g, FP, 1); } });
+const elvesTo = (r: number, n = ELVES): Effect => ({ play: function* (g) { yield* raiseUnit(g, FP, n, r); yield* drawCards(g, FP, 1); } });
 const helpers = (g: Game) => attacks(g, FP).filter((x) => x.from !== x.to && g.siege[x.to] && g.ctrl[x.to] === FP);
 const woses = (g: Game): number[] => (canEnter(g, FP, MINAS_TIRITH) && !g.siege[MINAS_TIRITH] && g.ctrl[MINAS_TIRITH] === FP ? [MINAS_TIRITH] : ADJ[MINAS_TIRITH]!.filter((r) => canEnter(g, FP, r)));
 
@@ -311,14 +311,14 @@ const FREE_EFFECTS: Record<string, Effect> = {
   },
   'House of the Stewards': {
     when: (g) => g.chr[BOROMIR]! >= 0 && NAT[g.chr[BOROMIR]!] === GONDOR,
-    play: function* (g) { yield* raiseUnit(g, FP, GONDOR, g.chr[BOROMIR]!); yield* drawCard(g, FP, 1); yield* drawCard(g, FP, 1); },
+    play: function* (g) { yield* raiseUnit(g, FP, GONDOR, g.chr[BOROMIR]!); yield* drawCards(g, FP, 1, 1); },
   },
   'The Grey Company': {
     when: (g) => kingAt(g) >= 0 && unitsAt(g, FP, kingAt(g)) > 0,
     play: function* (g) {
       const r = kingAt(g), n = yield* pickAny(FP, 'card_nation', NATS[FP].filter((x) => g.reg[x * RN + r]! > 0 && g.resE[x]! > 0));
       if (n !== undefined) { g.reg[n * RN + r]!--; g.deadR[n]!++; g.resE[n]!--; g.eli[n * RN + r]!++; }
-      yield* drawCard(g, FP, 1); yield* drawCard(g, FP, 1);
+      yield* drawCards(g, FP, 1, 1);
     },
   },
 
@@ -381,8 +381,8 @@ const FREE_EFFECTS: Record<string, Effect> = {
   }),
   'Grimbeorn the Old, Son of Beorn': recruitCard((g) => unitAndLeader(g, NORTH, CARROCK)),
   'Imrahil of Dol Amroth': recruitCard((g) => unitAndLeader(g, GONDOR, DOL_AMROTH)),
-  'King Brand’s Men': recruitCard(function* (g) { raise(g, FP, NORTH, 'regular', 2, DALE); yield* drawCard(g, FP, 1); }),
-  'Swords in Eriador': recruitCard(function* (g) { yield* raiseUnit(g, FP, NORTH, SHIRE); yield* raiseUnit(g, FP, DWARVES, ERED_LUIN); yield* drawCard(g, FP, 1); }),
+  'King Brand’s Men': recruitCard(function* (g) { raise(g, FP, NORTH, 'regular', 2, DALE); yield* drawCards(g, FP, 1); }),
+  'Swords in Eriador': recruitCard(function* (g) { yield* raiseUnit(g, FP, NORTH, SHIRE); yield* raiseUnit(g, FP, DWARVES, ERED_LUIN); yield* drawCards(g, FP, 1); }),
   'Kindred of Glorfindel': elvesTo(RIVENDELL),
   'Dain Ironfoot’s Guard': recruitCard((g) => unitAndLeader(g, DWARVES, EREBOR)),
   'Éomer, Son of Éomund': recruitCard(function* (g) {

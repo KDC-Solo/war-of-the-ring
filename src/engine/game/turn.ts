@@ -3,7 +3,7 @@
 import { pick, type Rules } from './ask';
 import { FP, SH, other, type Side } from './board';
 import { choiceProblem, choices, take, type Choice } from './actions';
-import { drawCard } from './hand';
+import { drawCards } from './hand';
 import { canEnterMordor, declare, enterMordor, guideOptions, journeys } from './hunt';
 import { ARAGORN, GANDALF_WHITE, MOUTH, SARUMAN, WITCH_KING, companions, corrupt, victoryPoints, win, type Face, type Game } from './state';
 
@@ -23,7 +23,7 @@ export function* turn(g: Game): Rules {
   const retrieved = g.huntFp > 0;
   g.huntFp = 0; g.huntSh = 0; g.dice = [[], []]; g.ringUsed = [false, false]; g.messengerUsed = false; g.strove = false;
   const count: [number, number] = [pool(g, FP), pool(g, SH)];
-  for (const side of [FP, SH] as const) for (const p of [0, 1] as const) yield* drawCard(g, side, p);
+  for (const side of [FP, SH] as const) yield* drawCards(g, side, 0, 1);
 
   // 2. The Fellowship: declare, change the Guide, enter Mordor.
   if (g.mordor < 0) {

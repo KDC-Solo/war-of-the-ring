@@ -139,6 +139,30 @@ describe('dice for cards', () => {
   });
 });
 
+describe('rulings from the official FAQ', () => {
+  it('draw every card before discarding', () => {
+    const g = newGame(1); hold(g, FP, 0, 1, 2, 3, 4, 5); g.chr[BOROMIR] = MINAS_TIRITH;
+    const { asked } = event(g, FP, 'House of the Stewards');
+    const q = asked.filter((x): x is Pick => x.type === 'pick' && x.why === 'discard');
+    expect(q.map((x) => x.options.length)).toEqual([8, 7]);
+    expect(g.hands[FP]).toHaveLength(6);
+  });
+  it('count a settlement as the Free Peoples’ even when the Shadow holds it', () => {
+    const g = newGame(1); g.region = EDORAS; g.ctrl[EDORAS] = SH;
+    expect(cardProblem(g, SH, id(SH, 'Orc Patrol'))).not.toBeNull();
+  });
+  it('allow Devilry of Orthanc only in a siege, on either side of the wall', () => {
+    const g = bare(), hd = at('helms_deep'), card = fight(SH, 'Devilry of Orthanc'); put(g, ISENGARD, 'fords_of_isen', 2); put(g, ROHAN, 'helms_deep', 2); hold(g, SH, card);
+    const b = (kind: Battle['kind'], attacker: Side, from: number, to: number, army = armyAt(g, attacker, from)): Battle => ({ kind, attacker, from, to, army, round: 1, terms: {} });
+    expect(combatCards(g, b('field', SH, at('fords_of_isen'), hd), SH, false)).toEqual([]);
+    put(g, ISENGARD, 'helms_deep', 2); g.siege[hd] = 1;
+    expect(combatCards(g, b('siege', SH, hd, hd), SH, false)).toEqual([card]);
+    expect(combatCards(g, b('sortie', FP, hd, hd), SH, false)).toEqual([]);
+    put(g, ISENGARD, 'orthanc', 1); put(g, ROHAN, 'orthanc', 3); g.siege[ORTHANC] = 1;
+    expect(combatCards(g, b('siege', FP, ORTHANC, ORTHANC), SH, false)).toEqual([card]);
+  });
+});
+
 describe('cards on the table', () => {
   it('soften, swap or prevent a Hunt tile', () => {
     const g = newGame(1), axe = id(FP, 'Axe and Bow'), coat = id(FP, 'Mithril Coat and Sting'), staff = id(FP, 'Wizard’s Staff');

@@ -6,7 +6,7 @@ import {
   other, type Side,
 } from './board';
 import { BALROG, CARDS, DENETHORS_FOLLY, pileOf, type Combat } from './cardlist';
-import { drawCard } from './hand';
+import { drawCards } from './hand';
 import {
   ARAGORN, CHARACTERS, GANDALF, GANDALF_WHITE, GONE, MERRY, PIPPIN, STRIDER, WITCH_KING,
   activate, advance, armyAt, arrive, atWar, barred, besieged, copyStack, emptyStack, isFree, leadership, moveStack, nazgulLeadership, offTable, onTable,
@@ -176,7 +176,7 @@ function* playCombat(g: Game, b: Battle, side: Side, noNazgul: boolean, facing: 
   const i = g.hands[side].indexOf(c);
   if (i >= 0) g.hands[side].splice(i, 1); else offTable(g, side, c);
   const mine = side === b.attacker ? b.army : defenders(g, b);
-  if (side === SH && b.round === 1 && mine.chars.includes(WITCH_KING) && (yield* pick(SH, 'sorcerer', [true, false], c))) yield* drawCard(g, SH, pileOf(c));
+  if (side === SH && b.round === 1 && mine.chars.includes(WITCH_KING) && (yield* pick(SH, 'sorcerer', [true, false], c))) yield* drawCards(g, SH, pileOf(c));
   return c;
 }
 
