@@ -8,7 +8,7 @@ import { CARDS } from '../engine/game/cardlist';
 import { cardProblem } from '../engine/game/cards';
 import { FACE_NAME, describeAct, idOf, nationName, stackText, who } from '../engine/game/describe';
 import { groupLevel, reach, separateReach } from '../engine/game/hunt';
-import { armyAt, atWar, companions, copyStack, stackUnits, type Face, type Game, type Stack } from '../engine/game/state';
+import { armyAt, atWar, companions, copyStack, isLed, stackUnits, type Face, type Game, type Stack } from '../engine/game/state';
 import { possibleCards, type Table } from '../engine/game/table';
 import { ArmyEditor } from './ArmyEditor';
 import type { Marks } from './BoardMap';
@@ -127,7 +127,7 @@ function ArmyMoves({ g, kind, die, onAct, onMarks }: { g: Game; kind: 'march' | 
   const [army, setArmy] = useState<Stack | null>(null);
   const alone = die === 'character', two = kind === 'march' && !alone && done.length === 0;
 
-  const starts = useMemo(() => [...new Set((kind === 'march' ? marches(g, FP) : attacks(g, FP)).map((x) => x.from))].filter((r) => !done.some((m) => m.from === r)), [g, kind, done]);
+  const starts = useMemo(() => [...new Set((kind === 'march' ? marches(g, FP) : attacks(g, FP)).filter((x) => !alone || isLed(g, x.army)).map((x) => x.from))].filter((r) => !done.some((m) => m.from === r)), [g, kind, done]);
   const all = from === null ? null : (() => { const s = armyAt(g, FP, from); return kind === 'attack' ? { ...able(s, (n) => atWar(g, n)), chars: s.chars } : able(s, () => true); })();
   const ends = useMemo(() => {
     if (from === null) return [];
@@ -163,6 +163,7 @@ function ArmyMoves({ g, kind, die, onAct, onMarks }: { g: Game; kind: 'march' | 
       {done.map((m, i) => <p key={i} className="done-step">{stackText(m.army)}: {regionName(m.from)} to {regionName(m.to)}</p>)}
       <p className="say">{from === null ? <>Tap the army {kind === 'attack' ? 'that attacks' : done.length ? 'that moves second' : 'that moves'}.</> : <><b>{regionName(from)}</b>{to === null ? `. Now tap ${kind === 'attack' ? 'whom it attacks' : 'where it goes'}.` : <> to <b>{regionName(to)}</b></>}</>}
         {from !== null && <button type="button" className="link" onClick={() => { setFrom(null); setTo(null); setArmy(null); }}>Other army</button>}</p>
+      {from === null && alone && <p className="hint">With a Character die: one army with a Leader or Companion.</p>}
       {from === null && starts.length === 0 && <p className="hint">No army can do that now.</p>}
       {all && army && <ArmyEditor all={all} value={army} onChange={(s) => setArmy(copyStack(s))} />}
       {two && now && stackUnits(now.army) > 0 && !marchProblem(g, FP, [now]) && <button type="button" className="btn" onClick={() => { setDone([now]); setFrom(null); setTo(null); setArmy(null); }}>Move a second army too</button>}

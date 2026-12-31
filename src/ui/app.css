@@ -179,7 +179,7 @@ tbody tr { border-top: 1px solid var(--line); }
 .pip.high { color: #fff; border-color: transparent; } .pip.high.free { background: #2d5a88; } .pip.high.shadow { background: #96302a; }
 .todo { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
 .todo h2 { font-size: 1.15rem; }
-.todo li { display: flex; gap: 9px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); font-size: 0.95rem; } .todo li svg { flex: none; margin-top: 2px; color: var(--ink-2); }
+.todo li { display: flex; gap: 9px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); font-size: 0.95rem; } .todo li > svg { flex: none; margin-top: 2px; color: var(--ink-2); }
 .todo-region { flex-direction: column; gap: 3px !important; } .todo-figs { display: flex; flex-wrap: wrap; gap: 3px 14px; align-items: center; }
 .dice-row-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .dice-row-pick button { display: flex; gap: 4px; padding: 5px; background: none; border: 2px solid var(--line); border-radius: 12px; }
