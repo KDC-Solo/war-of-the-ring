@@ -105,3 +105,9 @@ describe('a game at the table', () => {
     expect(seen).toBeGreaterThan(0);
   }, 60000);
 });
+
+it('keeps the chosen difficulty with the saved game', () => {
+  const t = Table.start(5, 'easy');
+  expect(json(t).skill).toBe('easy');
+  expect(new Table(json(t)).stop).toEqual(t.stop);
+});

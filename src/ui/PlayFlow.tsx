@@ -1,10 +1,11 @@
 // The game in progress: what the Shadow does, what to change on your board, and what you must decide.
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { NATIONS, NATION_NAME, type Nation } from '../engine/regions';
+import type { Nation } from '../engine/regions';
 import type { Figures } from '../engine/setup';
 import type { March } from '../engine/game/army';
 import type { Pick } from '../engine/game/ask';
+import type { Skill } from '../engine/game/bot';
 import { combatFits, type Battle, type Loss } from '../engine/game/battle';
 import { ADJ, FP, MINAS_TIRITH, SH, at, regionName, type Side } from '../engine/game/board';
 import { CARDS, DENETHORS_FOLLY, pileOf } from '../engine/game/cardlist';
@@ -17,7 +18,7 @@ import { ArmyRow } from './ArmyRow';
 import type { Marks } from './BoardMap';
 import { CardPicker } from './CardPicker';
 import { DieFace, Pips } from './dice';
-import { Icon, NationIcon } from './icons';
+import { Icon } from './icons';
 import type { Play } from './usePlay';
 
 const sideCls = (s: Side) => (s === FP ? 'free' : 'shadow') as 'free' | 'shadow';
@@ -327,7 +328,13 @@ function ArmyQuestion({ q, beat, onAnswer, onMarks, recap }: PanelProps & { q: P
 }
 
 /** Before the first turn: how it works, and off you go. */
-export function Begin({ onStart }: { onStart: () => void }) {
+const SKILL_TEXT: [Skill, string, string][] = [
+  ['easy', 'Easy', 'It often misjudges its moves. Good for learning the game.'],
+  ['normal', 'Normal', 'It makes some mistakes.'],
+  ['hard', 'Hard', 'It plays as well as it can.'],
+];
+export function Begin({ onStart }: { onStart: (skill: Skill) => void }) {
+  const [skill, setSkill] = useState<Skill>('normal');
   return (
     <>
       <div className="panel-body" data-testid="ready">
@@ -340,9 +347,11 @@ export function Begin({ onStart }: { onStart: () => void }) {
           <li><Icon name="undo" size={26} /><span><b>Undo</b> takes back your last step, as far as you like within the last turns.</span></li>
         </ul>
         <p className="hint">The app never sees your cards. It only counts how many you hold.</p>
-        <div className="nation-row">{NATIONS.map((n) => <span key={n} title={NATION_NAME[n]}><NationIcon nation={n} size={18} /></span>)}</div>
+        <h2 id="skill">How strong is the Shadow?</h2>
+        <div className="choices" role="group" aria-labelledby="skill">{SKILL_TEXT.map(([k, name]) => <button key={k} type="button" className="btn" aria-pressed={skill === k} onClick={() => setSkill(k)}>{name}</button>)}</div>
+        <p className="hint">{SKILL_TEXT.find(([k]) => k === skill)![2]} Its dice and rules are the same at every level.</p>
       </div>
-      <footer className="panel-foot"><button type="button" className="btn primary" onClick={onStart}>Start turn 1</button></footer>
+      <footer className="panel-foot"><button type="button" className="btn primary" onClick={() => onStart(skill)}>Start turn 1</button></footer>
     </>
   );
 }

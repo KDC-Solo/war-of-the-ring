@@ -39,6 +39,14 @@ async function answer(page: Page) {
 const useDie = (page: Page, name: string) => page.getByRole('group', { name: 'Your dice' }).getByRole('button', { name: new RegExp(`^${name}`) }).click();
 const tap = (page: Page, id: string) => page.locator(`[data-region=${id}]`).dispatchEvent('click');
 
+test('offers three levels and starts on Normal', async ({ page }) => {
+  const level = (name: string) => page.getByRole('group', { name: 'How strong is the Shadow?' }).getByRole('button', { name });
+  await expect(level('Normal')).toHaveAttribute('aria-pressed', 'true');
+  await level('Easy').click();
+  await go(page);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('wotr.game.v1')!).skill)).toBe('easy');
+});
+
 test('starts the first turn, takes real dice, and moves the Fellowship', async ({ page }) => {
   await go(page);
   await expect(page.getByText('Draw 1 Character card.')).toBeVisible();

@@ -5,7 +5,7 @@
 
 import type { Act, Choice } from './actions';
 import { chance, type Ask, type Pick } from './ask';
-import { bot, type Player } from './bot';
+import { SKILLS, bot, type Player, type Skill } from './bot';
 import { FP, SH } from './board';
 import { pileOf } from './cardlist';
 import { clone, newGame, type Game } from './state';
@@ -20,7 +20,7 @@ export interface Entry {
 }
 type Packed = Record<string, unknown>;
 export interface TurnRecord { start: Packed; shown: number[]; log: Entry[] }
-export interface Save { v: 1; seed: number; turns: TurnRecord[] }
+export interface Save { v: 1; seed: number; turns: TurnRecord[]; skill?: Skill }
 
 export type Stop =
   /** The person must decide. */
@@ -107,7 +107,7 @@ export class Table {
     if (!this.turns.length) this.turns.push({ start: packGame(newGame(save.seed)), shown: [], log: [] });
     this.restore();
   }
-  static start(seed: number): Table { return new Table({ v: 1, seed, turns: [] }); }
+  static start(seed: number, skill: Skill): Table { return new Table({ v: 1, seed, turns: [], skill }); }
 
   /** Replay the last turn on record. */
   private restore(): void {
@@ -119,7 +119,7 @@ export class Table {
   }
   private begin(g: Game, shown: Iterable<number>): void {
     this.g = g; this.before = clone(g); this.shown = new Set(shown); this.news = [{ n: 'turn', turn: g.turn + 1 }];
-    this.shadow = bot(SH, g.seed ^ 0x2f6b, this.level);
+    this.shadow = bot(SH, g.seed ^ 0x2f6b, this.level ?? SKILLS[this.save.skill ?? 'hard']);
     this.doing = null; this.hidden = -1;
     this.rules = turn(g);
     this.now = this.rules.next();

@@ -43,7 +43,8 @@ export interface Habits {
 }
 export interface Mind { weights: Weights; habits: Habits }
 /** What each side has learned: these numbers come from some 6,000 practice games between the two bots,
- *  in which every number was varied a little to see which changes won more often. */
+ *  in which every number was varied a little to see which changes won more often. How hard the Shadow hunts
+ *  and guards its Strongholds was then settled by matches against several kinds of opponent. */
 export const MINDS: Record<Side, Mind> = {
   // The Free Peoples
   0: {
@@ -63,14 +64,14 @@ export const MINDS: Record<Side, Mind> = {
   1: {
     weights: {
       race: 19.8, revealed: 0.846, shield: 0, stalker: 0.992, huntDice: 0.983, vp: 8.4, threat: 4.42, grip: 1.23, siege: 2.28,
-      freeVp: -18.4, freeThreat: -6.82, freeGrip: -2.13, shadowRegular: 0.3, shadowElite: 1.35, nazgul: 0.421, freeRegular: -0.235, freeElite: -0.625, freeLeader: -0.426,
+      freeVp: -30, freeThreat: -20, freeGrip: -6.4, shadowRegular: 0.3, shadowElite: 1.35, nazgul: 0.421, freeRegular: -0.235, freeElite: -0.625, freeLeader: -0.426,
       isengard: 3.1, sauron: 2.06, southrons: 2.64, shadowWar: 2.84, freeSteps: -1.07, freeActive: -1.65, freeWar: -2.52, saruman: 11.3, witchKing: 13,
       mouth: 6.35, aragorn: -12.3, gandalfWhite: -5.12, abroad: -0.449, shadowHand: 0.492, freeHand: -1.57, shadowTable: 2.41, freeTable: -3.72, shadowTiles: 2.46,
       freeTiles: -2.7, shadowRings: 0.974, freeRings: -2.39,
     },
     habits: {
-      decay: 0.36, walls: 3.32, conquest: 0.396, pace: 1.39, doubt: 2.19, huntDice: 1.1, mordorDice: 1.67, willCost: 2.2, flexCost: 0.872,
-      ringCost: 6.95, hurry: 1.03, raid: 0.2,
+      decay: 0.36, walls: 3.32, conquest: 0.396, pace: 1.39, doubt: 2.19, huntDice: 3.2, mordorDice: 3, willCost: 2.2, flexCost: 0.872,
+      ringCost: 6.95, hurry: 1.03, raid: 0.4,
     },
   },
 };
@@ -82,6 +83,8 @@ const ROAD = DIST[MORANNON]!.map((d, r) => Math.min(d, DIST[MINAS_MORGUL]![r]!))
 const FORCE = [new Float64Array(RN), new Float64Array(RN)] as const, PLACES = [new Uint8Array(RN * N), new Uint8Array(RN * N)] as const, HELD = [0, 0], FADE = new Float64Array(7);
 const TILE_SIDE = TILES.flatMap((x, i) => (x.kind === 'standard' ? [] : [[i, x.kind === 'shadow'] as const]));
 const F = new Float64Array(FEATURES.length);
+/** From the last position described: how likely the Free Peoples are to win by the Ring, and by storm. */
+const CHANCE = { ring: 0, storm: 0 };
 
 /** The chance that the Ring-bearers survive the rest of the road: [steps to go][corruption they can still take, in halves].
  *  Damage per step is what the Hunt deals on average, with the Shadow's cards and the odd lost turn mixed in. */
@@ -156,7 +159,9 @@ export function features(g: Game, h: Habits): Float64Array {
   // The Free Peoples win by the Ring, or by storming an ill-guarded Shadow first.
   const raid = Math.max(0, 4 - vf - 0.5 * grip[FP]! - 0.2 * threat[FP]!) / Math.max(0.01, h.raid);
   const stormed = 0.95 / (1 + Math.exp((raid - conquest) / h.doubt));
-  const free = Math.min(0.995, Math.max(0.005, 1 - (1 - survival(g, togo) * (1 - stopped)) * (1 - stormed)));
+  const carried = survival(g, togo) * (1 - stopped);
+  CHANCE.ring = carried; CHANCE.storm = stormed;
+  const free = Math.min(0.995, Math.max(0.005, 1 - (1 - carried) * (1 - stormed)));
 
   let j = 0;
   F[j++] = Math.log((1 - free) / free); F[j++] = g.hidden ? 0 : 1; F[j++] = shield;
@@ -262,6 +267,9 @@ export interface Level {
   noise: number;
 }
 export const FULL: Level = { samples: 6, noise: 0 };
+/** Difficulty: the same rules and the same dice, but an easier Shadow misjudges how good its moves are. */
+export type Skill = 'easy' | 'normal' | 'hard';
+export const SKILLS: Record<Skill, Level> = { easy: { samples: 2, noise: 14 }, normal: { samples: 5, noise: 2.5 }, hard: FULL };
 export interface Player {
   decide(q: Pick, g: Game): unknown;
   /** Every question and its answer, for both sides. */
@@ -403,7 +411,10 @@ export function bot(side: Side, seed = 1, level: Level = FULL, mind: Mind = MIND
         case 'action': return act(q, g);
         case 'casualty': case 'discard': case 'lose_card': case 'guide': return quick(q, g);
         case 'hunt_dice': {
-          const want = Math.round(g.mordor >= 0 ? w.mordorDice : g.guide === GOLLUM ? 1 : w.huntDice);
+          // Hunt hard when the Ring is the danger; keep the dice for war when armies are.
+          features(g, w);
+          const danger = CHANCE.ring / (CHANCE.ring + CHANCE.storm + 0.02);
+          const want = Math.round(g.mordor >= 0 ? w.mordorDice : 1 + (w.huntDice - 1) * Math.min(1, danger * 1.25));
           return (q.options as number[]).reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a));
         }
         case 'enter_mordor': return true;

@@ -1,6 +1,7 @@
 // The game in progress. The Table changes in place, so a counter tells React when to draw again.
 
 import { useCallback, useState } from 'react';
+import type { Skill } from '../engine/game/bot';
 import { Table, loadGame, saveGame } from '../engine/game/table';
 
 const store = () => { try { return globalThis.localStorage; } catch { return undefined; } };
@@ -15,7 +16,7 @@ export function usePlay() {
     saveGame(t, store());
     setBeat((b) => b + 1);
   }, []);
-  const start = useCallback(() => { const t = Table.start(Math.floor(Math.random() * 2 ** 31)); saveGame(t, store()); setTable(t); setBeat(0); }, []);
+  const start = useCallback((skill: Skill) => { const t = Table.start(Math.floor(Math.random() * 2 ** 31), skill); saveGame(t, store()); setTable(t); setBeat(0); }, []);
   const end = useCallback(() => { saveGame(null, store()); setTable(null); setTrouble(null); }, []);
   const answer = useCallback((a: unknown, card?: number) => { if (table) act(table, () => table.answer(a, card)); }, [table, act]);
   const roll = useCallback(() => { if (table) act(table, () => table.rollForMe()); }, [table, act]);

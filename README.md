@@ -2,8 +2,8 @@
 
 A helper for playing *War of the Ring* (2nd Edition) alone on the real board. You play the Free Peoples; the app will play the Shadow, with a computer player of its own. You need the board game to play.
 
-**Working now (0.2):** guided setup, then the whole game. The app plays the Shadow: it rolls its dice, holds its cards, runs the Hunt, and shows each move on the map with what to change on your board. You roll your own dice, keep your own cards, and tell the app what you do. It never sees your hand, only how many cards you hold.
-**Next:** a stronger Shadow, and difficulty levels.
+**Working now (0.3):** guided setup, then the whole game. The app plays the Shadow: it rolls its dice, holds its cards, runs the Hunt, and shows each move on the map with what to change on your board. You roll your own dice, keep your own cards, and tell the app what you do. It never sees your hand, only how many cards you hold.
+The Shadow plays at three levels: Easy, Normal (close to an even match) and Hard. All use the same rules and dice.
 
 ## Run it
 

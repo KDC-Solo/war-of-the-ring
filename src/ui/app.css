@@ -206,7 +206,6 @@ tbody tr { border-top: 1px solid var(--line); }
 .cards li { border-top: 1px solid var(--line); } .cards li button { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; padding: 9px 6px; text-align: left; background: none; border: 0; border-radius: 6px; }
 .cards small { color: var(--ink-2); } .cards li span { grid-column: 1 / -1; font-size: 0.9rem; color: var(--ink-2); } .cards [aria-pressed='true'] { background: var(--next-soft); box-shadow: inset 0 0 0 2px var(--next); }
 .how { display: flex; flex-direction: column; gap: 12px; } .how li { display: flex; gap: 12px; align-items: center; } .how svg { flex: none; } .how > li > svg { width: 34px; }
-.nation-row { display: flex; gap: 6px; }
 .stood { display: flex; flex-direction: column; gap: 6px; }
 .panel > .warn { margin: 10px 14px 0; }
 
