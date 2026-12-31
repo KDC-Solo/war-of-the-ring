@@ -20,6 +20,10 @@ import { CardPicker } from './CardPicker';
 import { DieFace, Pips } from './dice';
 import { Icon } from './icons';
 import type { Play } from './usePlay';
+import { Reminder } from './Guide';
+import { TOPIC } from './guide';
+import { Hint } from './Hint';
+import type { Sitting } from './settings';
 
 const sideCls = (s: Side) => (s === FP ? 'free' : 'shadow') as 'free' | 'shadow';
 
@@ -40,7 +44,7 @@ export function Score({ g }: { g: Game }) {
 }
 
 // ---- news and board changes ----------------------------------------------------------------------------------------
-function NewsList({ list }: { list: Item[] }) {
+export function NewsList({ list }: { list: Item[] }) {
   return (
     <ul className="news">
       {list.map((x, i) => (
@@ -58,7 +62,7 @@ const MARK: Record<Extract<Change, { c: 'say' }>['icon'], string> = {
   war: 'M4 4l13 13M20 4 7 17M15 19l4-4M9 19l-4-4', flag: 'M7 21V3h11l-3 4 3 4H7', ring: 'M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z', person: 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM6 20c0-5 2-7.5 6-7.5s6 2.5 6 7.5', card: 'M6 3h12v18H6Z',
   eye: 'M2 12c3-4.7 6.5-7 10-7s7 2.3 10 7c-3 4.7-6.5 7-10 7s-7-2.3-10-7ZM12 6.5c1.8 3.7 1.8 7.3 0 11-1.8-3.7-1.8-7.3 0-11Z',
 };
-function Board({ list, title }: { list: Change[]; title: string }) {
+export function Board({ list, title }: { list: Change[]; title: string }) {
   if (!list.length) return null;
   return (
     <section className="todo" data-testid="todo">
@@ -79,7 +83,7 @@ function Board({ list, title }: { list: Change[]; title: string }) {
 }
 
 // ---- the panel --------------------------------------------------------------------------------------------------------
-export function PlayFlow({ play, onMarks }: { play: Play; onMarks: (m: Marks | null) => void }) {
+export function PlayFlow({ play, onMarks, sitting, onGuide }: { play: Play; onMarks: (m: Marks | null) => void; sitting: Sitting; onGuide: (chapter: string) => void }) {
   const t = play.table!, { beat } = play;
   const news = useMemo(() => items(t.news), [t, beat]);
   const board = useMemo(() => changes(t.before, t.g), [t, beat]);
@@ -87,21 +91,23 @@ export function PlayFlow({ play, onMarks }: { play: Play; onMarks: (m: Marks | n
   useEffect(() => () => onMarks(null), [onMarks]);
   const s = t.stop;
   // After the Shadow's move the board is matched there, so this is about your own.
+  const topic = TOPIC[s.type === 'pick' ? s.q.why : s.type === 'dice' ? (s.q.type === 'action_dice' ? 'action_dice' : s.q.why) : s.type];
+  const reminder = topic && <Reminder key={topic} topic={topic} sitting={sitting} onGuide={onGuide} />;
   const recap = <>{news.length > 0 && <NewsList list={news} />}<Board list={board} title="Your board now" /></>;
   return (
     <>
       <Score g={t.g} />
       {play.trouble && <p className="warn" role="alert">{play.trouble}</p>}
-      {s.type === 'shadow' ? <ShadowMove key={beat} {...props} stop={s} news={news} board={board} />
-        : s.type === 'dice' ? <RollPanel key={beat} {...props} stop={s} onRoll={play.roll} recap={recap} />
+      {s.type === 'shadow' ? <ShadowMove key={beat} {...props} stop={s} news={news} board={board} reminder={reminder} />
+        : s.type === 'dice' ? <RollPanel key={beat} {...props} stop={s} onRoll={play.roll} recap={recap} reminder={reminder} />
           : s.type === 'over' ? <Over key={beat} g={t.g} onMarks={onMarks} recap={recap} onNew={play.end} />
-            : s.q.why === 'action' ? <ActionPanel {...props} news={recap} />
-              : <Question key={beat} {...props} q={s.q} recap={recap} />}
+            : s.q.why === 'action' ? <ActionPanel {...props} news={recap} reminder={reminder} />
+              : <Question key={beat} {...props} q={s.q} recap={recap} reminder={reminder} />}
     </>
   );
 }
 
-function ShadowMove({ t, beat, onAnswer, onMarks, stop, news, board }: PanelProps & { stop: Extract<Stop, { type: 'shadow' }>; news: Item[]; board: Change[] }) {
+function ShadowMove({ t, beat, onAnswer, onMarks, stop, news, board, reminder }: PanelProps & { stop: Extract<Stop, { type: 'shadow' }>; news: Item[]; board: Change[]; reminder: ReactNode }) {
   const told = describeChoice(SH, stop.act), why = t.from ? reason(t.from, t.g) : null;
   const touched = board.flatMap((x) => (x.c === 'region' ? [x.region] : []));
   useLayoutEffect(() => {
@@ -117,13 +123,14 @@ function ShadowMove({ t, beat, onAnswer, onMarks, stop, news, board }: PanelProp
         {why && <p className="why">{why}</p>}
         <NewsList list={news} />
         <Board list={board} title="Change your board to match" />
+        {reminder}
       </div>
       <footer className="panel-foot"><button type="button" className="btn primary" onClick={() => onAnswer(null)}>{board.length ? 'Board matches, go on' : 'Go on'}</button></footer>
     </>
   );
 }
 
-function RollPanel({ beat, onAnswer, onMarks, stop, onRoll, recap }: PanelProps & { stop: Extract<Stop, { type: 'dice' }>; onRoll: () => void; recap: ReactNode }) {
+function RollPanel({ beat, onAnswer, onMarks, stop, onRoll, recap, reminder }: PanelProps & { stop: Extract<Stop, { type: 'dice' }>; onRoll: () => void; recap: ReactNode; reminder: ReactNode }) {
   const { q } = stop, action = q.type === 'action_dice';
   const [got, setGot] = useState<(Face | number)[]>([]);
   useLayoutEffect(() => { onMarks({ regions: [], key: `roll-${beat}`, focus: undefined }); }, [beat]);
@@ -151,6 +158,7 @@ function RollPanel({ beat, onAnswer, onMarks, stop, onRoll, recap }: PanelProps 
             );
           })}
         </div>
+        {reminder}
       </div>
       <footer className="panel-foot">
         <button type="button" className={`btn${got.length ? '' : ' primary'}`} onClick={onRoll}>Roll for me</button>
@@ -212,8 +220,8 @@ function wording(q: Pick, g: Game): { title: string; hint?: string; label: (o: u
   }
 }
 
-function Question({ t, beat, q, onAnswer, onMarks, recap }: PanelProps & { q: Pick; recap: ReactNode }) {
-  const g = t.g;
+function Question({ t, beat, q, onAnswer, onMarks, recap: before, reminder }: PanelProps & { q: Pick; recap: ReactNode; reminder: ReactNode }) {
+  const g = t.g, recap = before;
   if (q.why === 'combat_card' || q.why === 'next_card') return <CardQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
   if (q.why === 'card_companions' && q.options.some((o) => typeof o === 'object' && o !== null)) return <GroupQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
   if (q.why === 'card_army') return <ArmyQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
@@ -226,11 +234,12 @@ function Question({ t, beat, q, onAnswer, onMarks, recap }: PanelProps & { q: Pi
     const r = w.region?.(value);
     return [{ label, value, key, ...(r !== undefined && r >= 0 ? { region: r } : {}) }];
   });
-  return <Choose key={beat} {...{ beat, onAnswer, onMarks, recap, options }} title={w.title} {...(w.hint ? { hint: w.hint } : {})} />;
+  const more = <>{options.length > 1 && <Hint t={t} beat={beat} onUse={onAnswer} say={(h) => w.label(h.answer)} />}{reminder}</>;
+  return <Choose key={beat} {...{ beat, onAnswer, onMarks, recap, options, more }} title={w.title} {...(w.hint ? { hint: w.hint } : {})} />;
 }
 
 /** A list of answers. Those that are places can be tapped on the map as well. */
-function Choose({ beat, title, hint, options, onAnswer, onMarks, recap }: { beat: number; title: string; hint?: string; options: Option[]; onAnswer: (a: unknown) => void; onMarks: (m: Marks) => void; recap: ReactNode }) {
+function Choose({ beat, title, hint, options, onAnswer, onMarks, recap, more }: { more: ReactNode; beat: number; title: string; hint?: string; options: Option[]; onAnswer: (a: unknown) => void; onMarks: (m: Marks) => void; recap: ReactNode }) {
   const places = options.filter((o) => o.region !== undefined), [chosen, setChosen] = useState<Option | null>(null), others = options.filter((o) => o.region === undefined);
   useLayoutEffect(() => {
     onMarks({ regions: places.map((o) => idOf(o.region!)), chosen: chosen ? [idOf(chosen.region!)] : [], key: `ask-${beat}`, ...(places.length ? {} : { focus: undefined }), pick: (id) => setChosen(places.find((o) => o.region === at(id)) ?? null) });
@@ -244,6 +253,7 @@ function Choose({ beat, title, hint, options, onAnswer, onMarks, recap }: { beat
         <div className="choices">{others.map((o) => <button key={o.key} type="button" className="btn" onClick={() => onAnswer(o.value)}>{o.label}</button>)}</div>
         {places.length > 0 && <p className="say">{chosen ? <b>{chosen.label}</b> : 'Tap a lit region on the map, or choose here:'}</p>}
         {places.length > 0 && <div className="choices small">{places.map((o) => <button key={o.key} type="button" className="btn" aria-pressed={chosen === o} onClick={() => setChosen(o)}>{o.label}</button>)}</div>}
+        {more}
       </div>
       {places.length > 0 && <footer className="panel-foot"><button type="button" className="btn primary" disabled={!chosen} onClick={() => onAnswer(chosen!.value)}>{chosen ? <>Choose {chosen.label}</> : 'Choose a region'}</button></footer>}
     </>

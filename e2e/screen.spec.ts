@@ -35,7 +35,7 @@ test('shows an iPad how to put it on the Home Screen, and says nothing once it i
   await page.evaluate(() => localStorage.setItem('pretend', 'app'));
   await page.reload();
   await page.getByRole('button', { name: 'Menu' }).click();
-  await expect(page.getByTestId('screen-menu')).toHaveCount(0);
+  await expect(page.getByTestId('screen-menu')).not.toContainText('Add to Home Screen');
 });
 
 test('says when a new version is ready, but not on the first visit', async ({ page }) => {

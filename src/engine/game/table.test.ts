@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { Choice } from './actions';
+import { choiceProblem, type Choice } from './actions';
 import { quick } from './bot';
 import { FP } from './board';
 import { pileOf } from './cardlist';
 import { cardProblem } from './cards';
 import { random, type Game } from './state';
-import { Table, possibleCards, type Save } from './table';
+import { Table, openSave, possibleCards, trimmed, type Save } from './table';
 import { check } from './testkit';
 
 const FAST = { samples: 1, noise: 0 };
@@ -111,3 +111,50 @@ it('keeps the chosen difficulty with the saved game', () => {
   expect(json(t).skill).toBe('easy');
   expect(new Table(json(t)).stop).toEqual(t.stop);
 });
+
+describe('the history', () => {
+  const played = (steps: number, seed = 12) => { const t = new Table({ v: 1, seed, turns: [] }, FAST), luck = structuredClone(t.g); for (let i = 0; i < steps && t.stop.type !== 'over'; i++) person(t, luck); return { t, luck }; };
+  it('tells every action of both sides, in order, in words', () => {
+    const { t } = played(220), h = t.history;
+    expect(h.length).toBeGreaterThan(30);
+    expect(h[0]!.title).toBe('The turn begins');
+    expect(h.map((x) => x.turn)).toEqual([...h.map((x) => x.turn)].sort((a, b) => a - b));
+    expect(new Set(h.map((x) => x.side))).toEqual(new Set([-1, 0, 1]));
+    for (const x of h) expect(`${x.title}${x.lines.join('')}${JSON.stringify(x.items)}`).not.toMatch(/undefined|NaN|\[object/);
+  });
+  it('goes back with undo, and is the same after a reload', () => {
+    const { t, luck } = played(60);
+    const before = structuredClone(t.history);
+    person(t, luck); t.undo();
+    expect(t.history).toEqual(before);
+    expect(new Table(json(t), FAST).history).toEqual(before);
+  });
+  it('keeps old turns readable after they are too old to take back', () => {
+    const { t } = played(420), all = structuredClone(t.history), s = JSON.parse(JSON.stringify(trimmed(t))) as Save;
+    expect(t.save.turns.length).toBeGreaterThan(4);
+    expect(s.turns.length).toBe(4);
+    const again = openSave(s)!;
+    expect(again.history).toEqual(all);
+    expect(again.g).toEqual(t.g);
+    expect(JSON.stringify(s).length).toBeLessThan(600_000);
+    expect(openSave({ v: 1, turns: [{ start: {}, log: [], shown: [] }] })).toBeNull();
+    expect(openSave('nonsense')).toBeNull();
+  });
+});
+
+it('suggests legal moves without touching the game or naming cards it cannot know', () => {
+  const t = new Table({ v: 1, seed: 14, turns: [] }, FAST), luck = structuredClone(t.g);
+  let asked = 0;
+  for (let i = 0; i < 120 && t.stop.type !== 'over'; i++) {
+    const was = JSON.stringify(json(t)), g = structuredClone(t.g), h = t.hint();
+    expect(JSON.stringify(json(t))).toBe(was);
+    expect(t.g).toEqual(g);
+    if (h && t.stop.type === 'pick') {
+      asked++;
+      if (t.stop.q.why === 'action') expect(choiceProblem(t.g, FP, h.answer as Choice)).toBeNull(); else expect(t.stop.q.options).toContainEqual(h.answer);
+      if (t.stop.q.why === 'action') expect((h.answer as Choice).do === 'die' && (h.answer as { act: { a: string } }).act.a === 'card').toBe(false);
+      t.answer(h.answer);
+    } else person(t, luck);
+  }
+  expect(asked).toBeGreaterThan(20);
+}, 60000);

@@ -7,7 +7,7 @@ import { able, attacks, marchProblem, marches, type March } from '../engine/game
 import { ADJ, FP, NAT, NATS, SETTLEMENTS, SH, at, regionName } from '../engine/game/board';
 import { CARDS } from '../engine/game/cardlist';
 import { cardProblem } from '../engine/game/cards';
-import { FACE_NAME, describeAct, idOf, nationName, stackText, who } from '../engine/game/describe';
+import { FACE_NAME, describeAct, describeChoice, idOf, nationName, stackText, who } from '../engine/game/describe';
 import { groupLevel, reach, separateReach } from '../engine/game/hunt';
 import { armyAt, atWar, companions, copyStack, isLed, stackUnits, type Face, type Game, type Stack } from '../engine/game/state';
 import { possibleCards, type Table } from '../engine/game/table';
@@ -15,6 +15,7 @@ import { ArmyEditor } from './ArmyEditor';
 import type { Marks } from './BoardMap';
 import { CardPicker } from './CardPicker';
 import { DieFace } from './dice';
+import { Hint } from './Hint';
 
 type Kind = Act['a'];
 const KINDS: { k: Kind; label: string; d: string }[] = [
@@ -41,7 +42,7 @@ const LISTED = new Set<Kind>(['draw', 'diplomacy', 'envoy', 'gandalf', 'dispel']
 
 export interface PanelProps { t: Table; beat: number; onAnswer: (a: unknown, card?: number) => void; onMarks: (m: Marks | null) => void }
 
-export function ActionPanel({ t, beat, onAnswer, onMarks, news }: PanelProps & { news: ReactNode }) {
+export function ActionPanel({ t, beat, onAnswer, onMarks, news, reminder }: PanelProps & { news: ReactNode; reminder: ReactNode }) {
   const g = t.g, dice = g.dice[FP];
   const options = t.stop.type === 'pick' ? (t.stop.q.options as Choice[]) : [];
   const faces = [...new Set(dice)];
@@ -97,6 +98,11 @@ export function ActionPanel({ t, beat, onAnswer, onMarks, news }: PanelProps & {
         {editor}
         {told && (PLAIN.has(kind!) || kind === 'card') && kind !== 'skip' && <div className="told">{told.lines.map((l) => <p key={l}>{l}</p>)}</div>}
         {wrong && <p className="warn" role="status">{wrong}</p>}
+        {!kind && !ring && <Hint t={t} beat={beat} onUse={onAnswer} onMarks={onMarks} say={(h) => {
+          const c = h.answer as Choice, d = describeChoice(FP, c);
+          return <>{c.do === 'die' && <DieFace face={c.die} side="free" size={30} />}<span><b>{d.title}</b>{d.lines.map((l) => <small key={l}>{l}</small>)}</span></>;
+        }} />}
+        {!kind && reminder}
       </div>
       <footer className="panel-foot">
         {(kind || ring) && <button type="button" className="btn" onClick={() => reset(die)}>Back</button>}

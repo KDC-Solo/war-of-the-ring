@@ -50,8 +50,8 @@ export function useScreen() {
   }, []);
   return {
     full, flipFull,
-    /** iPhones have no full screen, and an app on an iPad's Home Screen already fills it. */
-    canFull: !!(d.fullscreenEnabled || d.webkitFullscreenEnabled) && !(apple && installed),
+    /** iPhones have no full screen. On an iPad it also hides the clock and battery, even for an app on the Home Screen. */
+    canFull: !!(d.fullscreenEnabled || d.webkitFullscreenEnabled),
     installed, canInstall, install, apple,
   };
 }

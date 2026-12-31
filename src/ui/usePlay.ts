@@ -18,9 +18,11 @@ export function usePlay() {
   }, []);
   const start = useCallback((skill: Skill) => { const t = Table.start(Math.floor(Math.random() * 2 ** 31), skill); saveGame(t, store()); setTable(t); setBeat(0); }, []);
   const end = useCallback(() => { saveGame(null, store()); setTable(null); setTrouble(null); }, []);
+  /** Play on with another game: a saved one or one from a file. */
+  const adopt = useCallback((t: Table) => { saveGame(t, store()); setTable(t); setTrouble(null); setBeat((b) => b + 1); }, []);
   const answer = useCallback((a: unknown, card?: number) => { if (table) act(table, () => table.answer(a, card)); }, [table, act]);
   const roll = useCallback(() => { if (table) act(table, () => table.rollForMe()); }, [table, act]);
   const undo = useCallback(() => { if (table) act(table, () => table.undo()); }, [table, act]);
-  return { table, beat, trouble, start, end, answer, roll, undo };
+  return { table, beat, trouble, start, end, adopt, answer, roll, undo };
 }
 export type Play = ReturnType<typeof usePlay>;

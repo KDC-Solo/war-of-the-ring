@@ -10,11 +10,14 @@ import { GOLLUM } from './hunt';
 import { CHARACTERS, CN, GONE, IN_FELLOWSHIP, TILES, stackUnits, victoryPoints, type Face, type Game, type Stack } from './state';
 import type { News } from './table';
 
+
 export const FACE_NAME: Record<Face, string> = {
   character: 'Character', army: 'Army', muster: 'Muster', event: 'Event', muster_army: 'Muster/Army', will: 'Will of the West', eye: 'Eye',
 };
 export const who = (i: number): string => (i === GOLLUM ? 'Gollum' : CHARACTERS[i]!.name);
 export const nationName = (n: number): string => NATION_NAME[NATIONS[n]!];
+/** A name in the middle of a sentence: "the Witch-king". */
+const name = (i: number): string => who(i).replace(/^The /, 'the ');
 const list = (l: readonly string[]): string => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
 const count = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
 
@@ -32,7 +35,7 @@ export const stackText = (s: Stack): string => {
   const total = (l: readonly number[]) => l.reduce((a, b) => a + b, 0), nazgul = s.ldr[6]!, leaders = total(s.ldr) - nazgul;
   return list([
     ...(total(s.reg) ? [count(total(s.reg), 'Regular')] : []), ...(total(s.eli) ? [count(total(s.eli), 'Elite')] : []),
-    ...(leaders ? [count(leaders, 'Leader')] : []), ...(nazgul ? [count(nazgul, 'Nazgûl', 'Nazgûl')] : []), ...s.chars.map(who),
+    ...(leaders ? [count(leaders, 'Leader')] : []), ...(nazgul ? [count(nazgul, 'Nazgûl', 'Nazgûl')] : []), ...s.chars.map(name),
   ]);
 };
 
@@ -44,7 +47,7 @@ export function describeAct(side: Side, act: Act): Told {
     case 'skip': return t('Sets a die aside', ['Nothing useful to do with it.']);
     case 'walk': return t('The Fellowship moves', ['One step along the Fellowship Track.']);
     case 'hide': return t('The Fellowship hides', ['Turn the Progress counter to its Hidden side.']);
-    case 'separate': return t(`${list(act.chars.map(who))} ${act.chars.length > 1 ? 'leave' : 'leaves'} the Fellowship`, act.to >= 0 ? [`To ${regionName(act.to)}.`] : [], act.to >= 0 ? [act.to] : []);
+    case 'separate': return t(`${list(act.chars.map(name))} ${act.chars.length > 1 ? 'leave' : 'leaves'} the Fellowship`, act.to >= 0 ? [`To ${regionName(act.to)}.`] : [], act.to >= 0 ? [act.to] : []);
     case 'companions': return t('Companions travel', act.groups.map((x) => `${list(x.chars.map(who))} to ${regionName(x.to)}.`), act.groups.map((x) => x.to));
     case 'minions': return t('The Nazgûl fly', [
       ...act.nazgul.map((m) => `${count(m.count, 'Nazgûl', 'Nazgûl')} from ${regionName(m.from)} to ${regionName(m.to)}.`),
@@ -72,7 +75,7 @@ export const describeChoice = (side: Side, c: Choice): Told =>
     : c.do === 'ring' ? { title: 'Uses an Elven Ring', lines: [`${FACE_NAME[c.die]} becomes ${FACE_NAME[c.to]}.`], from: [], to: [], arrows: [] }
       : describeAct(side, c.act);
 
-const WHY: Partial<Record<Feature, string>> = {
+const WHY_DARK: Partial<Record<Feature, string>> = {
   race: 'It wants to stop the Ring-bearers in time.', revealed: 'It wants the Fellowship in the open.', stalker: 'It is hunting the Ring-bearers.', huntDice: 'It is hunting the Ring-bearers.',
   vp: 'It is conquering your lands.', threat: 'It is closing in on your cities.', grip: 'It is about to strike.', siege: 'It wants a siege.',
   freeVp: 'It wants its own lands back.', freeThreat: 'It is guarding its Strongholds.', freeGrip: 'It is guarding its Strongholds.',
@@ -82,9 +85,20 @@ const WHY: Partial<Record<Feature, string>> = {
   saruman: 'It gains another die.', witchKing: 'It gains another die.', mouth: 'It gains another die.', shadowHand: 'It wants more choices.', shadowTable: 'A threat for later.', shadowTiles: 'It is making Mordor more dangerous.',
   freeTable: 'Your card was in its way.',
 };
-/** The main thing the Shadow gained from what it did. */
-export function reason(from: Game, to: Game): string | null {
-  const w = pack(MINDS[SH].weights), h = MINDS[SH].habits, a = features(from, h).slice(), b = features(to, h);
+/** The same for the Free Peoples, when the app suggests a move. */
+const WHY_FREE: Partial<Record<Feature, string>> = {
+  race: 'It helps the Ring-bearers in their race.', revealed: 'The Fellowship is safer when it is Hidden.', stalker: 'It gets the Nazgûl away from the Ring-bearers.',
+  vp: 'It saves your cities and Strongholds.', threat: 'It guards your cities and Strongholds.', grip: 'It protects a place in danger.', siege: 'It helps a Stronghold under siege.',
+  freeVp: 'It takes ground from the Shadow.', freeThreat: 'It puts pressure on the Shadow.', freeGrip: 'It is close to striking a Shadow Stronghold.',
+  shadowRegular: 'It wears down the Shadow’s armies.', shadowElite: 'It wears down the Shadow’s armies.', nazgul: 'It wears down the Nazgûl.',
+  freeRegular: 'It strengthens your armies.', freeElite: 'It strengthens your armies.', freeLeader: 'It strengthens your armies.',
+  freeSteps: 'It brings a nation closer to war.', freeActive: 'It wakes a nation.', freeWar: 'A nation At War can fight and grow.',
+  aragorn: 'It gives you another die every turn.', gandalfWhite: 'It gives you another die every turn.', freeHand: 'It gives you another card.', shadowTable: 'That card is hurting you.',
+};
+/** The main thing a side gained from what it did. */
+export function reason(from: Game, to: Game, side: Side = SH): string | null {
+  const WHY = side === SH ? WHY_DARK : WHY_FREE, sign = side === SH ? 1 : -1;
+  const w = pack(MINDS[side].weights).map((x) => x * sign), h = MINDS[side].habits, a = features(from, h).slice(), b = features(to, h);
   // Nearly everything helps in the race, so name that only when there is nothing plainer to say.
   let best = 0.4, at = -1;
   for (let i = 1; i < w.length; i++) { const gain = (b[i]! - a[i]!) * w[i]!; if (gain > best && WHY[FEATURES[i]!]) { best = gain; at = i; } }

@@ -5,8 +5,9 @@
 
 import type { Act, Choice } from './actions';
 import { chance, type Ask, type Pick } from './ask';
-import { SKILLS, bot, type Player, type Skill } from './bot';
+import { SKILLS, bot, preview, type Player, type Skill } from './bot';
 import { FP, SH } from './board';
+import { changes, describeChoice, items, reason, type Change, type Item } from './describe';
 import { pileOf } from './cardlist';
 import { clone, newGame, type Game } from './state';
 import { turn } from './turn';
@@ -19,8 +20,24 @@ export interface Entry {
   card?: number;
 }
 type Packed = Record<string, unknown>;
-export interface TurnRecord { start: Packed; shown: number[]; log: Entry[] }
-export interface Save { v: 1; seed: number; turns: TurnRecord[]; skill?: Skill }
+/** One thing that happened, for the history: ready to read, without the game that made it. */
+export interface Story {
+  turn: number;
+  /** Who acted, or -1 for what happens between the actions. */
+  side: 0 | 1 | -1;
+  title: string; lines: string[]; why?: string;
+  /** Dice, cards and choices along the way, and what changed on the board. */
+  items: Item[]; changes: Change[];
+  regions: number[]; arrows: [number, number][];
+}
+export interface TurnRecord { start: Packed; shown: number[]; log: Entry[]; story?: Story[] }
+export interface Save {
+  v: 1; seed: number; turns: TurnRecord[]; skill?: Skill;
+  /** The history of turns too old to be taken back. */
+  past?: Story[];
+}
+/** What the app would do in the person's place. */
+export interface Hint { answer: unknown; why: string | null }
 
 export type Stop =
   /** The person must decide. */
@@ -101,6 +118,10 @@ export class Table {
   /** The position when that action began, to say what it was for. */
   from: Game | null = null;
   private hidden = -1;
+  /** Plays along unseen, to suggest a move when asked. */
+  private adviser!: Player;
+  /** What is being written down for the history: since when, by whom, and what was told. */
+  private page!: { side: 0 | 1 | -1; choice: Choice | null; from: Game; news: News[] };
 
   constructor(readonly save: Save, private level?: Parameters<typeof bot>[2]) {
     this.turns = save.turns;
@@ -115,11 +136,29 @@ export class Table {
     if (!g) throw new Error('This saved game does not fit this version.');
     this.begin(g, t.shown);
     const log = t.log.splice(0);
+    t.story = [];
     this.go(log);
+  }
+  /** Everything that has happened, oldest first. */
+  get history(): Story[] { return [...(this.save.past ?? []), ...this.turns.flatMap((t) => t.story ?? [])]; }
+  /** Finish the page being written, and start the next. */
+  private turnPage(side: 0 | 1 | -1, choice: Choice | null): void {
+    const { side: who, choice: did, from, news } = this.page, story = this.turns[this.turns.length - 1]!.story ??= [];
+    const told = did && describeChoice(who as 0 | 1, did), done = changes(from, this.g), heard = items(news.filter((n) => n.n !== 'turn'));
+    if (told || done.length || heard.length) {
+      const why = who === SH ? reason(from, this.g) : null;
+      story.push({
+        turn: this.g.turn, side: who, title: told?.title ?? (story.length ? 'The turn ends' : 'The turn begins'), lines: told?.lines ?? [], ...(why ? { why } : {}),
+        items: heard, changes: done, regions: told ? [...new Set([...told.from, ...told.to])] : [], arrows: told?.arrows ?? [],
+      });
+    }
+    this.page = { side, choice, from: clone(this.g), news: [] };
   }
   private begin(g: Game, shown: Iterable<number>): void {
     this.g = g; this.before = clone(g); this.shown = new Set(shown); this.news = [{ n: 'turn', turn: g.turn + 1 }];
     this.shadow = bot(SH, g.seed ^ 0x2f6b, this.level ?? SKILLS[this.save.skill ?? 'hard']);
+    this.adviser = bot(FP, g.seed ^ 0x51c3, { samples: 4, noise: 0 });
+    this.page = { side: -1, choice: null, from: clone(g), news: [] };
     this.doing = null; this.hidden = -1;
     this.rules = turn(g);
     this.now = this.rules.next();
@@ -139,8 +178,10 @@ export class Table {
         continue;
       }
       if (!q) {
+        // Once only: an ended game may be looked at again.
+        if (this.page.choice || this.page.news.length || changes(this.page.from, this.g).length) this.turnPage(-1, null);
         if (this.g.winner >= 0) { this.stop = { type: 'over' }; return; }
-        this.turns.push({ start: packGame(this.g), shown: [...this.shown], log: [] });
+        this.turns.push({ start: packGame(this.g), shown: [...this.shown], log: [], story: [] });
         const kept = this.news;
         this.begin(this.g, this.shown);
         // Anything told after the last stop still has to be shown.
@@ -163,14 +204,15 @@ export class Table {
     if (e.h) this.settled();
     if (e.card !== undefined) { showCard(this.g, this.shown, e.card); this.shown.add(e.card); }
     const a = e.a;
+    if (q.type === 'pick' && q.why === 'action') this.turnPage(q.side, a as Choice);
     this.tell(q, a);
-    if (q.type === 'pick' && q.why === 'action') { this.shadow.begin!(this.g, q.side, a as Choice); this.doing = q.side === SH ? (a as Choice) : null; this.from = this.doing ? clone(this.g) : null; }
-    this.shadow.heard!(q, a);
+    if (q.type === 'pick' && q.why === 'action') { this.shadow.begin!(this.g, q.side, a as Choice); this.adviser.begin!(this.g, q.side, a as Choice); this.doing = q.side === SH ? (a as Choice) : null; this.from = this.doing ? clone(this.g) : null; }
+    this.shadow.heard!(q, a); this.adviser.heard!(q, a);
     this.log.push(e);
     this.now = this.rules.next(a);
   }
   private tell(q: Ask, a: unknown): void {
-    const say = (n: News): void => { this.news.push(n); };
+    const say = (n: News): void => { this.news.push(n); this.page.news.push(n); };
     if (q.type === 'dice') return say({ n: 'dice', q, dice: a as number[] });
     if (q.type === 'action_dice') return say({ n: 'rolled', side: q.side, dice: a as string[] });
     if (q.type === 'blind') return say(q.why === 'tile' ? { n: 'tile', tile: a as number } : q.why === 'companion' ? { n: 'companion', who: a as number } : { n: 'stolen' });
@@ -195,6 +237,16 @@ export class Table {
     } else this.take(stop.q, { a, h: 1, ...(card !== undefined ? { card } : {}) });
     this.go();
   }
+  /** What the app would do here. It does not know the person's cards, so it leaves those out. */
+  hint(): Hint | null {
+    const s = this.stop;
+    if (s.type !== 'pick' || s.q.why === 'combat_card' || s.q.why === 'next_card' || s.q.why === 'discard') return null;
+    const g = clone(this.g), q = s.q;
+    if (q.why !== 'action') return { answer: this.adviser.decide(q, g), why: null };
+    const options = (q.options as Choice[]).filter((c) => c.do !== 'die' || c.act.a !== 'card');
+    const answer = this.adviser.decide({ ...q, options }, g) as Choice;
+    return { answer, why: answer.do === 'die' && answer.act.a !== 'skip' ? reason(g, preview(g, FP, answer, 7), FP) : null };
+  }
   /** Let the app roll for the person. */
   rollForMe(): void { this.answer(this.luck); }
 
@@ -215,16 +267,25 @@ export class Table {
 export type { Act };
 
 const KEY = 'wotr.game.v1';
-export function loadGame(storage: Storage | undefined): Table | null {
+/** The game as it is stored. Older turns are only needed to take moves back, so a few are enough;
+ *  their history is kept. */
+export function trimmed(t: Table, keep = 4): Save {
+  const { turns, past = [], ...rest } = t.save, cut = Math.max(0, turns.length - keep);
+  return { ...rest, turns: turns.slice(cut), past: [...past, ...turns.slice(0, cut).flatMap((x) => x.story ?? [])] };
+}
+/** A game from storage or a file, or null if it is not one this version can play. */
+export function openSave(x: unknown): Table | null {
   try {
-    const x = JSON.parse(storage?.getItem(KEY) ?? 'null') as Save | null;
-    return x && x.v === 1 && Array.isArray(x.turns) ? new Table(x) : null;
+    const s = x as Save;
+    return s && s.v === 1 && Array.isArray(s.turns) && s.turns.length > 0 ? new Table(s) : null;
   } catch { return null; }
+}
+export function loadGame(storage: Storage | undefined): Table | null {
+  try { return openSave(JSON.parse(storage?.getItem(KEY) ?? 'null')); } catch { return null; }
 }
 export function saveGame(t: Table | null, storage: Storage | undefined): void {
   try {
     if (!t) storage?.removeItem(KEY);
-    // Older turns are only needed for undo, so a few are enough.
-    else storage?.setItem(KEY, JSON.stringify({ ...t.save, turns: t.save.turns.slice(-4) }));
+    else storage?.setItem(KEY, JSON.stringify(trimmed(t)));
   } catch { /* full or private: the game goes on without saving */ }
 }

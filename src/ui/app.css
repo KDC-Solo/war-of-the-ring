@@ -40,7 +40,7 @@
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { background: var(--paper); color: var(--ink); font: 16px/1.45 var(--body); overflow: hidden; }
+body { background: var(--paper); color: var(--ink); font: 1rem/1.45 var(--body); overflow: hidden; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--next); outline-offset: 2px; }
@@ -217,6 +217,25 @@ tbody tr { border-top: 1px solid var(--line); }
 .stood { display: flex; flex-direction: column; gap: 6px; }
 .panel > .warn { margin: 10px 14px 0; }
 
+/* History, saved games, settings, guide. */
+.brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); } .seg button { flex: 1; min-height: 46px; padding: 4px 6px; border: 0; border-right: 1px solid var(--line); background: none; } .seg button:last-child { border-right: 0; } .seg [aria-pressed='true'] { background: var(--next-soft); font-weight: 700; box-shadow: inset 0 -3px 0 var(--next); }
+.history { display: flex; flex-direction: column; gap: 14px; } .history section { display: flex; flex-direction: column; gap: 4px; }
+.history li > button { width: 100%; min-height: 50px; display: flex; align-items: center; gap: 10px; padding: 7px 4px 7px 12px; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); border-left: 4px solid var(--line); } .history li > button.free { border-left-color: var(--free); } .history li > button.shadow { border-left-color: var(--shadow); }
+.history li span { flex: 1; min-width: 0; } .history li b { font-weight: 600; } .history small, .saves small, .switch small, .advice small { display: block; color: var(--ink-2); font-size: 0.88rem; } .history li > button > svg { flex: none; color: var(--ink-2); }
+.story { display: flex; flex-direction: column; gap: 12px; } .story h2.shadow { color: var(--shadow); } .story h2.free { color: var(--free); } .back { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin: 0 0 0 -8px; } .pager { display: flex; justify-content: space-between; }
+.past { position: absolute; z-index: 2; top: 10px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); min-height: 44px; display: inline-flex; align-items: center; gap: 10px; padding: 6px 14px; border: 0; border-radius: 22px; background: var(--card); color: var(--ink); box-shadow: 0 3px 12px rgba(20, 16, 8, 0.35); font-weight: 600; }
+.saves { display: flex; flex-direction: column; gap: 10px; } .saves form { display: flex; gap: 8px; } .saves form input { flex: 1; min-width: 0; } .saves li { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid var(--line); } .saves li span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .file { cursor: pointer; } .file input { position: absolute; width: 1px; height: 1px; opacity: 0; } .file:focus-within { outline: 3px solid var(--next); outline-offset: 2px; }
+.settings { display: flex; flex-direction: column; gap: 8px; }
+.switch { min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 4px 0; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); } .switch span { flex: 1; } .switch i { flex: none; width: 50px; height: 30px; padding: 3px; border-radius: 15px; background: var(--ink-2); transition: background 0.15s; } .switch i::before { content: ''; display: block; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.15s; } .switch[aria-checked='true'] i { background: var(--good); } .switch[aria-checked='true'] i::before { transform: translateX(20px); }
+.guide section { border-top: 1px solid var(--line); scroll-margin-top: 8px; } .guide section > button, .reminder > button:first-child { width: 100%; min-height: 50px; display: flex; align-items: center; gap: 12px; padding: 4px 2px; text-align: left; background: none; border: 0; font-weight: 600; } .guide section > button span, .reminder > button:first-child span { flex: 1; } .guide svg:first-child, .reminder svg:first-child { flex: none; color: var(--next); }
+.points { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 14px 36px; } .points li { position: relative; } .points li::before { content: ''; position: absolute; left: -16px; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: var(--next); } .points small { color: var(--ink-2); white-space: nowrap; }
+.reminder { border: 1px solid var(--line); border-radius: 10px; padding: 0 12px; } .reminder .points { padding-bottom: 4px; } .reminder .link { margin: 0 0 4px 28px; }
+.hint-btn { align-self: flex-start; } .advice { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--next-soft); } .advice .kicker { display: flex; align-items: center; gap: 6px; } .advice-what { display: flex; gap: 10px; align-items: flex-start; font-size: 1.05rem; } .advice .btn { align-self: flex-start; }
+.standing th { padding-right: 10px; vertical-align: top; } .standing td { width: auto; text-align: left; padding: 5px 8px 5px 0; }
+.broken { max-width: 560px; margin: 8vh auto 0; padding: 0 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; } .broken .primary { flex: none; } .broken pre { max-width: 100%; overflow-x: auto; color: var(--ink-2); font-size: 0.85rem; }
+@media (max-width: 599px) { .brand { font-size: 1.12rem; } .brand small { display: none; } .ribbon { padding-left: max(12px, env(safe-area-inset-left)); gap: 0; } }
+
 /* Phones and upright tablets: the map on top, the current step under it. */
 @media (max-width: 899px) {
   .app { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
@@ -228,7 +247,7 @@ tbody tr { border-top: 1px solid var(--line); }
   .panel-body { padding: 8px 16px 16px; gap: 8px; }
   .panel-body h1 { font-size: 1.55rem; margin-top: -6px; }
   .dots { margin: -14px -4px -12px; }
-  .score { grid-template-columns: 1.1fr 1fr 1fr; gap: 2px 12px; padding: 4px 16px 7px; font-size: 0.74rem; } .score > div:last-child { grid-column: 1 / -1; display: flex; gap: 8px; align-items: baseline; }
+  .score { grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: 2px 12px; padding: 4px 16px 7px; font-size: 0.74rem; } .score > div:last-child { grid-column: 1 / -1; display: flex; gap: 8px; align-items: baseline; }
   .folded .score { display: none; }
   .region-card { left: 0; right: 0; bottom: 0; width: auto; max-height: 54dvh; border-radius: 14px 14px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   .sheet { margin: auto 0 0; border-radius: 14px 14px 0 0; }

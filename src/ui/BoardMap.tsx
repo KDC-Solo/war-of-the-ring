@@ -160,8 +160,10 @@ export function BoardMap({
   marks,
   selected,
   onSelect,
+  textScale = 1,
   children,
 }: {
+  textScale?: number;
   state: BoardView;
   marks: Marks | null;
   selected: string | null;
@@ -183,7 +185,7 @@ export function BoardMap({
   const close = s >= 1.15;
   // Pieces keep a readable size from afar and grow more slowly than the map close up.
   const ps = s < 1 ? Math.min(2.1, 1 / s) : 1 / Math.sqrt(s);
-  const fs = Math.min(11, Math.max(6.4, 11.5 / s));
+  const fs = Math.min(11, Math.max(6.4, 11.5 / s)) * textScale;
 
   /** Where a region's army stands, just above its name. */
   const spot = (id: string) => { const [x, y] = area(id).label; return [x, y - fs * 0.75 - 11 * ps]; };

@@ -436,6 +436,15 @@ export function bot(side: Side, seed = 1, level: Level = FULL, mind: Mind = MIND
   };
 }
 
+/** What a choice might lead to: one guess, with everything hidden shuffled first. */
+export function preview(g: Game, side: Side, c: Choice, seed: number): Game {
+  const h = clone(g);
+  blindfold(h, side, seed);
+  const rules = take(h, side, c);
+  finish(h, rules, rules.next());
+  return h;
+}
+
 /** Someone who plays any legal move. */
 export function randomPlayer(seed: number): Player {
   let s = seed;

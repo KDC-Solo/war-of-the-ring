@@ -8,7 +8,11 @@ import { RegionCard } from './RegionCard';
 import { SetupFlow, placeByTap } from './SetupFlow';
 import { Sheet } from './Sheet';
 import { useGame } from './useGame';
-import { usePlay } from './usePlay';
+import { GuideSheet, Welcome } from './Guide';
+import { HistorySheet } from './HistorySheet';
+import { Saves } from './Saves';
+import { TEXT_SIZES, canStayAwake, useKeepAwake, useSitting, useTextSize, type Sitting } from './settings';
+import { usePlay, type Play } from './usePlay';
 import { useNewVersion, useScreen, type Screen } from './useScreen';
 
 const THEME_KEY = 'wotr.theme';
@@ -40,14 +44,20 @@ export function App() {
   const [marks, setMarks] = useState<Marks | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [found, setFound] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'menu' | 'find' | null>(null);
+  const [sheet, setSheet] = useState<'menu' | 'find' | 'history' | null>(null);
+  const [guide, setGuide] = useState<string | null>(null);
+  /** Something from the history, shown on the map. */
+  const [past, setPast] = useState<{ marks: Marks; title: string } | null>(null);
+  const text = useTextSize(), awake = useKeepAwake(), sitting = useSitting();
   const [folded, setFolded] = useState(false);
 
   const view = useMemo(() => (play.table ? boardView(play.table.g) : s), [play.table, play.beat, s]);
 
+  useEffect(() => setPast(null), [play.beat]);
+
   const select = (id: string | null) => {
     // While something is being asked, the lit regions are the answers.
-    if (id && marks?.pick && !found && marks.regions.includes(id)) { setSelected(null); return marks.pick(id); }
+    if (id && marks?.pick && !past && !found && marks.regions.includes(id)) { setSelected(null); return marks.pick(id); }
     const placed = id && placeByTap(s, marks, id);
     if (placed) return commit(placed);
     setFound(null);
@@ -61,7 +71,7 @@ export function App() {
   const close = () => { setSelected(null); setFound(null); };
 
   // Finding a region moves the view there, but leaves the setup marks alone.
-  const shown: Marks | null = found ? { ...(marks ?? { regions: [] }), focus: [found, ...region(found).adjacent], key: `find-${found}` } : marks;
+  const shown: Marks | null = found ? { ...(marks ?? { regions: [] }), focus: [found, ...region(found).adjacent], key: `find-${found}` } : past?.marks ?? marks;
 
   return (
     <div className={`app${folded ? ' folded' : ''}`}>
@@ -69,21 +79,28 @@ export function App() {
         <span className="brand">War of the Ring <small>Solo</small></span>
         <button type="button" className="icon-btn" onClick={() => setSheet('find')} aria-label="Find a region"><Icon name="search" /></button>
         <button type="button" className="icon-btn" onClick={play.table ? play.undo : game.undo} disabled={play.table ? !play.table.canUndo : !game.canUndo} aria-label="Undo"><Icon name="undo" /></button>
-        <button type="button" className="icon-btn" onClick={flip} aria-label={theme === 'dark' ? 'Day colours' : 'Night colours'}><Icon name={theme === 'dark' ? 'sun' : 'moon'} /></button>
+        {play.table && <button type="button" className="icon-btn" onClick={() => setSheet('history')} aria-label="History"><Icon name="history" /></button>}
+        <button type="button" className="icon-btn" onClick={() => setGuide('')} aria-label="How to play"><Icon name="help" /></button>
         {screen.canFull && <button type="button" className="icon-btn wide-only" onClick={screen.flipFull} aria-label={screen.full ? 'Leave full screen' : 'Full screen'}><Icon name={screen.full ? 'unfull' : 'full'} /></button>}
         <button type="button" className="icon-btn" onClick={() => setSheet('menu')} aria-label="Menu"><Icon name="menu" /></button>
       </header>
       {newer && <button type="button" className="newer" onClick={() => location.reload()}>New version ready. <b>Update</b></button>}
-      <BoardMap state={view} marks={shown} selected={selected} onSelect={select} />
+      <BoardMap state={view} marks={shown} selected={selected} onSelect={select} textScale={text.scale}>
+        {past && <button type="button" className="past" onClick={() => setPast(null)}>{past.title}<Icon name="close" size={18} /></button>}
+      </BoardMap>
       <aside className="panel" aria-label="Current step">
         <button type="button" className="fold" onClick={() => setFolded(!folded)} aria-expanded={!folded} aria-label={folded ? 'Show the current step' : 'Make room for the map'}>
-          <Icon name={folded ? 'up' : 'down'} size={18} />{folded && (s.stage === 'setup' ? 'Back to setup' : 'Back to the game')}
+          <Icon name={folded ? 'up' : 'down'} size={18} />{folded && (s.stage === 'setup' && !play.table ? 'Back to setup' : 'Back to the game')}
         </button>
-        {s.stage === 'setup' ? <SetupFlow game={game} onMarks={setMarks} /> : play.table ? <PlayFlow play={play} onMarks={setMarks} /> : <Begin onStart={play.start} />}
+        {/* A game in progress comes first: it may have come from a file, on a device that never did the setup. */}
+        {play.table ? <PlayFlow play={play} onMarks={setMarks} sitting={sitting} onGuide={setGuide} /> : s.stage === 'setup' ? <SetupFlow game={game} onMarks={setMarks} /> : <Begin onStart={play.start} />}
       </aside>
       {selected && <RegionCard id={selected} state={view} onClose={close} onGo={goTo} />}
       {sheet === 'find' && <FindSheet onClose={() => setSheet(null)} onPick={goTo} />}
-      {sheet === 'menu' && <MenuSheet screen={screen} onClose={() => setSheet(null)} onNew={() => { close(); play.end(); game.restart(); setSheet(null); }} />}
+      {sheet === 'history' && play.table && <HistorySheet history={play.table.history} onClose={() => setSheet(null)} onShow={(m, title) => { close(); setPast({ marks: m, title }); setSheet(null); }} />}
+      {guide !== null && <GuideSheet chapter={guide} onClose={() => setGuide(null)} />}
+      {sitting.away !== null && guide === null && play.table && play.table.stop.type !== 'over' && <Welcome g={play.table.g} away={sitting.away} onGuide={() => { sitting.welcomed(); setGuide(''); }} onClose={sitting.welcomed} />}
+      {sheet === 'menu' && <MenuSheet play={play} settings={{ theme, flip, text, awake, sitting }} screen={screen} onClose={() => setSheet(null)} onNew={() => { close(); play.end(); game.restart(); setSheet(null); }} />}
     </div>
   );
 }
@@ -133,20 +150,30 @@ function ScreenMenu({ screen }: { screen: Screen }) {
   );
 }
 
-function MenuSheet({ screen, onClose, onNew }: { screen: Screen; onClose: () => void; onNew: () => void }) {
+interface Settings { theme: Theme; flip: () => void; text: ReturnType<typeof useTextSize>; awake: ReturnType<typeof useKeepAwake>; sitting: Sitting }
+/** A setting that is on or off. */
+const Switch = ({ on, label, note, onFlip }: { on: boolean; label: string; note?: string | undefined; onFlip: () => void }) => (
+  <button type="button" className="switch" role="switch" aria-checked={on} onClick={onFlip}><span>{label}{note && <small>{note}</small>}</span><i aria-hidden /></button>
+);
+function SettingsMenu({ settings: { theme, flip, text, awake, sitting } }: { settings: Settings }) {
+  return (
+    <section className="settings" data-testid="settings">
+      <h3>Settings</h3>
+      <span id="text-size">Text size</span>
+      <div className="seg" role="group" aria-labelledby="text-size">
+        {TEXT_SIZES.map((t) => <button key={t.id} type="button" aria-pressed={text.size === t.id} style={{ fontSize: `${t.scale}em` }} onClick={() => text.setSize(t.id)}>{t.label}</button>)}
+      </div>
+      {canStayAwake() && <Switch on={awake.on} label="Keep the screen awake" note={awake.on && !awake.held ? 'Tap anywhere to start it' : 'While the app is open'} onFlip={() => awake.setOn(!awake.on)} />}
+      <Switch on={theme === 'dark'} label="Night colours" onFlip={flip} />
+      <Switch on={sitting.reminders} label="Reminders" note="Short rules at each step" onFlip={() => sitting.setReminders(!sitting.reminders)} />
+    </section>
+  );
+}
+
+function MenuSheet({ play, settings, screen, onClose, onNew }: { play: Play; settings: Settings; screen: Screen; onClose: () => void; onNew: () => void }) {
   const [sure, setSure] = useState(false);
   return (
     <Sheet title="Menu" onClose={onClose}>
-      <h3>Map key</h3>
-      <ul className="key">
-        <li><svg viewBox="0 0 44 14" width="44" height="14"><path className="k-open" d="M2 9 14 5l14 5 14-5" /></svg>Border you can cross</li>
-        <li><svg viewBox="0 0 44 14" width="44" height="14"><path className="k-river-b" d="M2 9 14 5l14 5 14-5" /><path className="k-river" d="M2 9 14 5l14 5 14-5" /></svg>River: you can cross it too</li>
-        <li><svg viewBox="0 0 44 14" width="44" height="14"><path className="k-ridge" d="M2 10 14 6l14 5 14-5" /></svg>Mountains: no way across</li>
-        <li><svg viewBox="-22 -14 44 28" width="44" height="28"><g className="army free"><path className="plate" d="M-9.5-10.5H9.5V1C9.5 7 5 10.5 0 12.5-5 10.5-9.5 7-9.5 1Z" /><text className="army-n" y="4.5">3</text><circle className="army-led" cx="9.5" cy="-10.5" r="3.3" /></g></svg>Army: its number of units. A gold dot means a Leader or Nazgûl.</li>
-        <li><svg viewBox="-22 -22 44 38" width="44" height="38"><path className="banner shadow" d="M-8 10V-14H8L4-8 8-2H-8Z" /></svg>Settlement held by the enemy</li>
-        <li><svg viewBox="-22 -12 44 24" width="44" height="24"><g className="person free" transform="translate(-9 0)"><circle r="7" /><text y="3.4">St</text></g><g className="person shadow" transform="translate(9 0)"><circle r="7" /><text y="3.4">WK</text></g></svg>Companions and Minions, by their initials</li>
-        <li className="key-homes"><SettlementIcon kind="stronghold" />Stronghold<SettlementIcon kind="city" />City<SettlementIcon kind="town" />Town</li>
-      </ul>
       <h3>Game</h3>
       {sure ? (
         <div className="sure">
@@ -157,7 +184,19 @@ function MenuSheet({ screen, onClose, onNew }: { screen: Screen; onClose: () => 
       ) : (
         <button type="button" className="btn" onClick={() => setSure(true)}>New game</button>
       )}
+      <Saves play={play} onLoaded={onClose} />
+      <SettingsMenu settings={settings} />
       <ScreenMenu screen={screen} />
+      <h3>Map key</h3>
+      <ul className="key">
+        <li><svg viewBox="0 0 44 14" width="44" height="14"><path className="k-open" d="M2 9 14 5l14 5 14-5" /></svg>Border you can cross</li>
+        <li><svg viewBox="0 0 44 14" width="44" height="14"><path className="k-river-b" d="M2 9 14 5l14 5 14-5" /><path className="k-river" d="M2 9 14 5l14 5 14-5" /></svg>River: you can cross it too</li>
+        <li><svg viewBox="0 0 44 14" width="44" height="14"><path className="k-ridge" d="M2 10 14 6l14 5 14-5" /></svg>Mountains: no way across</li>
+        <li><svg viewBox="-22 -14 44 28" width="44" height="28"><g className="army free"><path className="plate" d="M-9.5-10.5H9.5V1C9.5 7 5 10.5 0 12.5-5 10.5-9.5 7-9.5 1Z" /><text className="army-n" y="4.5">3</text><circle className="army-led" cx="9.5" cy="-10.5" r="3.3" /></g></svg>Army: its number of units. A gold dot means a Leader or Nazgûl.</li>
+        <li><svg viewBox="-22 -22 44 38" width="44" height="38"><path className="banner shadow" d="M-8 10V-14H8L4-8 8-2H-8Z" /></svg>Settlement held by the enemy</li>
+        <li><svg viewBox="-22 -12 44 24" width="44" height="24"><g className="person free" transform="translate(-9 0)"><circle r="7" /><text y="3.4">St</text></g><g className="person shadow" transform="translate(9 0)"><circle r="7" /><text y="3.4">WK</text></g></svg>Companions and Minions, by their initials</li>
+        <li className="key-homes"><SettlementIcon kind="stronghold" />Stronghold<SettlementIcon kind="city" />City<SettlementIcon kind="town" />Town</li>
+      </ul>
       <h3>About</h3>
       <p className="hint">Unofficial fan-made companion, not affiliated with or endorsed by Ares Games or Middle-earth Enterprises. You need your own copy of the board game.</p>
       <p className="hint">© 2026 Ian Dela Cruz. All rights reserved. Version {__APP_VERSION__}</p>
