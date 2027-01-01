@@ -10,6 +10,11 @@ The app plays at three levels: Easy, Normal and Hard. All use the same rules and
 
 **At the table:** a history of every action with its details, suggestions for your move when you ask, a short How to play guide with rulebook pages, saved games with export and import, text sizes, night colours, a screen that stays awake, and full screen. It installs as an app and works offline.
 
+## Plans
+
+- **Now:** real games on a real board, fixing whatever is unclear or wrong.
+- **Later: expansions.** *Lords of Middle-earth* first, then *Warriors of Middle-earth* and *Kings of Middle-earth*. Each one starts only when a copy is on the table here, because every region, card and figure is checked against the real thing. No dates.
+
 ## Run it
 
 - `npm run dev`: work on it, with live reload
