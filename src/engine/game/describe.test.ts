@@ -38,6 +38,19 @@ describe('What to change on the board', () => {
     expect(told((g) => { g.siege[dark] = 1; }).join()).toContain('in a red Stronghold box');
     expect(told((g) => { g.siege[r] = 0; }, (g) => { g.siege[r] = 1; }).join()).toMatch(/Helm’s Deep is over: move the defenders|Helm's Deep is over: move the defenders/);
   });
+  it('reads well backwards too, after an undo', () => {
+    expect(told(() => {}, () => {})).toEqual([]);
+    const back = (lost: (g: Game) => void) => { const a = newGame(1), b = newGame(1); lost(a); return changes(a, b, FP).flatMap((x) => (x.c === 'say' ? [x.text] : [])).join(' '); };
+    expect(back((g) => { g.chr[GANDALF] = GONE; g.guide = STRIDER; })).toMatch(/Gandalf the Grey is back in the Fellowship.*put Gandalf the Grey’s card on top/);
+    expect(back((g) => { g.chr[SARUMAN] = ORTHANC; })).toContain('Take Saruman’s figure off the map');
+    expect(back((g) => { g.pol[2] = 2; g.act[2] = 1; })).toMatch(/Gondor counter up to the second box.*grey side/);
+    expect(back((g) => { g.rings[0] = 2; g.rings[1] = 1; })).toContain('Put the Elven Ring back');
+    expect(back((g) => { g.mordor = 2; })).toContain('Move the Ring-bearers to Rivendell');
+  });
+  it('says where a used Elven Ring goes', () => {
+    expect(told((g) => { g.rings[0] = 2; g.rings[1] = 1; }).join()).toMatch(/give it to the Shadow. You have 2 Elven Rings left/);
+    expect(told((g) => { g.rings[1] = 0; }, (g) => { g.rings[0] = 2; g.rings[1] = 1; }).join()).toContain('the Shadow used is out of the game');
+  });
   it('points at the counter on the Political Track', () => {
     expect(told((g) => { g.pol[6] = 3; }).join()).toContain('move the Sauron counter down to At War');
   });

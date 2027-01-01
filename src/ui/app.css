@@ -202,6 +202,8 @@ tbody tr { border-top: 1px solid var(--line); }
 .todo h2 { font-size: 1.15rem; }
 .todo li { display: flex; gap: 9px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); font-size: 0.95rem; } .todo li > svg { flex: none; margin-top: 2px; color: var(--ink-2); }
 .todo li > button { border: 0; background: none; color: inherit; font: inherit; display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 44px; margin: -6px -8px; padding: 6px 8px; border-radius: 6px; text-align: left; } .todo li > button[aria-pressed='true'] { background: rgba(122, 31, 162, 0.14); }
+.todo-was, .todo-now { display: flex; align-items: center; gap: 10px; } .todo-was small, .todo-now small { flex: none; width: 3.6em; color: var(--ink-2); font-size: 0.78rem; } .todo-was .todo-figs { opacity: 0.55; } .todo-now small { font-weight: 700; color: var(--ink); }
+.undone { padding: 9px 12px; border-radius: 8px; background: var(--next-soft); font-weight: 600; }
 .todo-text { flex: 1; min-width: 0; } .todo-region .todo-text { display: flex; flex-direction: column; gap: 3px; } .pin { flex: none; color: var(--ink-2); } .todo [aria-pressed='true'] .pin { color: #7a1fa2; } [data-theme='dark'] .todo [aria-pressed='true'] .pin { color: #d79bf0; } .todo-figs { display: flex; flex-wrap: wrap; gap: 3px 14px; align-items: center; }
 .dice-row-pick { display: flex; flex-wrap: wrap; gap: 8px; }
 .dice-row-pick button { display: flex; gap: 4px; padding: 5px; background: none; border: 2px solid var(--line); border-radius: 12px; }

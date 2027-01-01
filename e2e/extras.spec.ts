@@ -155,3 +155,18 @@ test('the nations are always in view, and a tap shows the Political Track', asyn
   await sheet.getByRole('button', { name: 'Close' }).click();
   await expect(sheet).toHaveCount(0);
 });
+
+test('after an undo it says which places to put back', async ({ page }) => {
+  await play(page, async () => (await id(page)) === 'rival-move' && (await page.locator('.todo-region').count()) > 0);
+  await expect(page.locator('.todo-region').first()).toContainText(/Before.*Now/s);
+  const place = await page.locator('.todo-region b').first().innerText();
+  await page.locator('.panel-foot .primary').click();
+  await open(page, 'Undo');
+  await expect(page.getByText('Your board already matches.')).toBeVisible();
+  await open(page, 'Undo');
+  await expect(page.getByRole('heading', { name: 'Put your board back to this' })).toBeVisible();
+  await expect(page.getByTestId('todo')).toContainText(place);
+  // Still there after the app was closed.
+  await page.reload();
+  await expect(page.getByTestId('todo')).toContainText(place);
+});

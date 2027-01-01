@@ -62,6 +62,10 @@ export function NewsList({ list }: { list: Item[] }) {
   );
 }
 const Figs = ({ army }: { army: Army }) => <>{(Object.entries(army) as [Nation, Figures][]).map(([n, f]) => <ArmyRow key={n} nation={n} f={f} words={false} />)}</>;
+const Standing = ({ free, shadow, people }: { free: Army; shadow: Army; people: number[] }) => (
+  <span className="todo-figs"><Figs army={free} /><Figs army={shadow} />{people.length > 0 && <span className="fig-words">{people.map(who).join(', ')}</span>}
+    {!Object.keys(free).length && !Object.keys(shadow).length && !people.length && <span className="hint">empty</span>}</span>
+);
 const MARK: Record<Extract<Change, { c: 'say' }>['icon'], string> = {
   war: 'M4 4l13 13M20 4 7 17M15 19l4-4M9 19l-4-4', flag: 'M7 21V3h11l-3 4 3 4H7', ring: 'M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z', person: 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM6 20c0-5 2-7.5 6-7.5s6 2.5 6 7.5', card: 'M6 3h12v18H6Z',
   eye: 'M2 12c3-4.7 6.5-7 10-7s7 2.3 10 7c-3 4.7-6.5 7-10 7s-7-2.3-10-7ZM12 6.5c1.8 3.7 1.8 7.3 0 11-1.8-3.7-1.8-7.3 0-11Z',
@@ -85,8 +89,8 @@ export function Board({ list, title, spot, onSpot }: { list: Change[]; title: st
           : (
             <li key={i} className="todo-region">
               <Place r={x.region} {...{ spot, onSpot }}><b>{regionName(x.region)}</b>
-              <span className="todo-figs"><Figs army={x.free} /><Figs army={x.shadow} />{x.people.length > 0 && <span className="fig-words">{x.people.map(who).join(', ')}</span>}
-                {!Object.keys(x.free).length && !Object.keys(x.shadow).length && !x.people.length && <span className="hint">empty</span>}</span></Place>
+              {x.was && <span className="todo-was"><small>Before</small><Standing {...x.was} /></span>}
+              <span className="todo-now">{x.was && <small>Now</small>}<Standing {...x} /></span></Place>
             </li>
           ))}
       </ul>
@@ -94,18 +98,21 @@ export function Board({ list, title, spot, onSpot }: { list: Change[]; title: st
   );
 }
 
+const Undone = ({ same }: { same: boolean }) => <p className="undone" role="status">{same ? 'You took back a step. Your board already matches.' : 'You took back a step. Check these places on your board.'}</p>;
+
 // ---- the panel --------------------------------------------------------------------------------------------------------
 export function PlayFlow({ play, onMarks, sitting, onGuide, onLearn, spot, onSpot }: Spotting & { onLearn: (page: string) => void; play: Play; onMarks: (m: Marks | null) => void; sitting: Sitting; onGuide: (chapter: string) => void }) {
   const t = play.table!, { beat } = play;
   const news = useMemo(() => items(t.news, t.me), [t, beat]);
-  const board = useMemo(() => changes(t.before, t.g, t.me), [t, beat]);
+  const { back } = t.save;
+  const board = useMemo((): Change[] => [...changes(t.before, t.g, t.me), ...(back?.cards ?? []).map((c): Change => ({ c: 'say', icon: 'card', text: `Take ${CARDS[t.me][c]!.name} back into your hand.` }))], [t, beat]);
   const props: PanelProps = { t, beat, onAnswer: play.answer, onMarks };
   useEffect(() => () => onMarks(null), [onMarks]);
   const s = t.stop;
   // After the Shadow's move the board is matched there, so this is about your own.
   const topic = TOPIC[s.type === 'pick' ? s.q.why : s.type === 'dice' ? (s.q.type === 'action_dice' ? 'action_dice' : s.q.why) : s.type];
   const reminder = topic && <Reminder key={topic} me={t.me} topic={topic} sitting={sitting} onGuide={onGuide} onLearn={onLearn} />;
-  const recap = <>{news.length > 0 && <NewsList list={news} />}<Board list={board} title="Your board now" {...{ spot, onSpot }} /></>;
+  const recap = <>{news.length > 0 && <NewsList list={news} />}{back && <Undone same={!board.length} />}<Board list={board} title={back ? 'Put your board back to this' : 'Your board now'} {...{ spot, onSpot }} /></>;
   return (
     <>
       <Score g={t.g} me={t.me} />
@@ -135,6 +142,7 @@ function RivalMove({ t, beat, onAnswer, onMarks, stop, news, board, reminder, sp
         {told.lines.map((l) => <p key={l}>{l}</p>)}
         {why && <p className="why">{why}</p>}
         <NewsList list={news} />
+        {t.save.back && <Undone same={!board.length} />}
         <Board list={board} title="Change your board to match" {...{ spot, onSpot }} />
         {reminder}
       </div>

@@ -35,6 +35,8 @@ export interface Save {
   v: 1; seed: number; turns: TurnRecord[]; skill?: Skill;
   /** The side the person plays. Older games do not say: the Free Peoples. */
   me?: Side;
+  /** After an undo: how the real board still stands, and the cards to take back in hand. */
+  back?: { game: Packed; cards: number[] };
   /** The history of turns too old to be taken back. */
   past?: Story[];
 }
@@ -135,7 +137,9 @@ export class Table {
     this.turns = save.turns;
     this.me = save.me === SH ? SH : FP; this.them = other(this.me);
     if (!this.turns.length) this.turns.push({ start: packGame(newGame(save.seed)), shown: [], log: [] });
+    const back = save.back, game = back && unpackGame(back.game);
     this.restore();
+    if (back && game) { this.before = game; save.back = back; }
   }
   static start(seed: number, skill: Skill, me: Side = FP): Table { return new Table({ v: 1, seed, turns: [], skill, me }); }
   /** How the app plays the Free Peoples in this game. */
@@ -222,7 +226,7 @@ export class Table {
   }
   private luck: unknown = null;
 
-  private settled(): void { this.before = clone(this.g); this.news = []; }
+  private settled(): void { this.before = clone(this.g); this.news = []; delete this.save.back; }
   private take(q: Ask, e: Entry): void {
     if (e.h) this.settled();
     if (e.card !== undefined) { const cards = [e.card].flat(); for (const c of cards) { showCard(this.g, this.me, this.shown, c, cards); this.shown.add(c); } this.paid = cards; }
@@ -276,6 +280,8 @@ export class Table {
   get canUndo(): boolean { return this.turns.some((t) => t.log.some((e) => e.h)); }
   /** Take back the last thing the person did. */
   undo(): void {
+    // The board on the table stays as it is until the person puts it back, even after several undos.
+    const { back } = this.save, game = back ? back.game : packGame(this.g), had = [...(back?.cards ?? []), ...this.shown];
     while (this.turns.length) {
       const log = this.log;
       let i = log.length - 1;
@@ -285,6 +291,8 @@ export class Table {
       this.turns.pop();
     }
     this.restore();
+    this.before = unpackGame(game)!;
+    this.save.back = { game, cards: [...new Set(had)].filter((c) => !this.shown.has(c)) };
   }
 }
 export type { Act };

@@ -4,6 +4,7 @@ import { quick } from './bot';
 import { FP } from './board';
 import { pileOf } from './cardlist';
 import { cardProblem } from './cards';
+import { changes } from './describe';
 import { random, type Game } from './state';
 import { Table, openSave, possibleCards, trimmed, type Save } from './table';
 import { check } from './testkit';
@@ -138,6 +139,22 @@ describe('the history', () => {
       const told = t.history.slice(kept).filter((x) => x.side >= 0);
       expect(told.length).toBe(acted);
       if (t.stop.type === 'rival') expect(told.at(-1)!.side).toBe(t.them);
+    }
+  }, 30000);
+  it('says what to put back on the board after one undo or several', () => {
+    const t = new Table({ v: 1, seed: 33, turns: [] }, FAST), luck = structuredClone(t.g);
+    for (let i = 0; i < 90; i++) person(t, luck);
+    for (let round = 0; round < 25 && t.stop.type !== 'over'; round++) {
+      const board = structuredClone(t.g), times = 1 + (round % 3);
+      for (let k = 0; k < times; k++) t.undo();
+      // The list runs from the board as it stands to the board as it should be, whatever was taken back.
+      expect(t.before).toEqual(board);
+      const again = new Table(json(t), FAST);
+      expect(again.before).toEqual(board); expect(again.save.back).toEqual(t.save.back);
+      for (const x of changes(t.before, t.g, FP)) expect(JSON.stringify(x)).not.toMatch(/undefined|NaN/);
+      person(t, luck);
+      expect(t.save.back).toBeUndefined();
+      for (let k = 0; k < 7; k++) person(t, luck);
     }
   }, 30000);
   it('tells two steps of the same nation apart', () => {

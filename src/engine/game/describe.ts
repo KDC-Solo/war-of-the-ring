@@ -127,7 +127,8 @@ export function reason(from: Game, to: Game, side: Side = SH, me: Side = FP): st
 
 // ---- what to change on the board -------------------------------------------------------------------------------
 export type Change =
-  | { c: 'region'; region: number; free: Army; shadow: Army; people: number[] }
+  /** Who stands in a region now, and who stood there before. */
+  | { c: 'region'; region: number; free: Army; shadow: Army; people: number[]; was?: { free: Army; shadow: Army; people: number[] } }
   | { c: 'say'; icon: 'war' | 'flag' | 'ring' | 'person' | 'card' | 'eye'; text: string; region?: number; track?: TrackStep };
 /** A counter on the Political Track: its box before and after, 0 at the top and 3 At War. */
 export interface TrackStep { nation: number; from: number; to: number; active: boolean }
@@ -142,7 +143,8 @@ export function changes(a: Game, b: Game, me: Side = FP): Change[] {
     let differs = false;
     for (let n = 0; n < N && !differs; n++) { const i = n * RN + r; differs = a.reg[i] !== b.reg[i] || a.eli[i] !== b.eli[i] || a.ldr[i] !== b.ldr[i]; }
     for (let i = 0; i < CN && !differs; i++) differs = (a.chr[i] === r) !== (b.chr[i] === r);
-    if (differs) out.push({ c: 'region', region: r, free: standing(b, FP, r), shadow: standing(b, SH, r), people: [...peopleAt(b, FP, r), ...peopleAt(b, SH, r)] });
+    const at = (g: Game) => ({ free: standing(g, FP, r), shadow: standing(g, SH, r), people: [...peopleAt(g, FP, r), ...peopleAt(g, SH, r)] });
+    if (differs) out.push({ c: 'region', region: r, ...at(b), was: at(a) });
   }
   for (let r = 0; r < RN; r++) {
     if (a.ctrl[r] !== b.ctrl[r]) {
@@ -152,17 +154,18 @@ export function changes(a: Game, b: Game, me: Side = FP): Change[] {
   }
   for (const side of [SH, FP] as const) { const v = victoryPoints(b, side); if (v !== victoryPoints(a, side)) say('flag', `${side === SH ? 'Shadow' : 'Free Peoples'} victory points: ${v}.`); }
   for (let n = 0; n < N; n++) {
-    const moved = a.pol[n] !== b.pol[n], woke = !a.act[n] && !!b.act[n];
-    if (!moved && !woke) continue;
+    const moved = a.pol[n] !== b.pol[n], woke = !a.act[n] && !!b.act[n], slept = !!a.act[n] && !b.act[n];
+    if (!moved && !woke && !slept) continue;
     const name = nationName(n).replace(/^The /, ''), from = a.pol[n]!, to = b.pol[n]!, lines: string[] = [];
     if (woke) lines.push(`${moved ? 'Turn' : 'Political Track: turn'} the ${name} counter to its blue side, Active.`);
+    if (slept) lines.push(`${moved ? 'Turn' : 'Political Track: turn'} the ${name} counter back to its grey side, Passive.`);
     if (moved) lines.unshift(`Political Track: move the ${name} counter ${to > from ? 'down' : 'up'} to ${BOX[to]}.`);
     if (moved && to === 3) lines.push('Its troops can now attack, enter other nations’ lands and be brought in with dice.');
     out.push({ c: 'say', icon: 'war', text: lines.join(' '), track: { nation: n, from, to, active: !!b.act[n] } });
   }
   if (b.mordor >= 0) { if (a.mordor !== b.mordor) say('ring', a.mordor < 0 ? 'The Ring-bearers enter Mordor: put them on step 0 of the Mordor Track.' : `Mordor Track: step ${b.mordor}.`); }
   else {
-    if (a.region !== b.region) say('ring', `Move the Ring-bearers to ${regionName(b.region)}.`, b.region);
+    if (a.region !== b.region || a.mordor >= 0) say('ring', `Move the Ring-bearers to ${regionName(b.region)}.`, b.region);
     if (a.progress !== b.progress) say('ring', `Fellowship Track: Progress counter on ${b.progress}.`);
   }
   if (a.hidden !== b.hidden) say('ring', b.hidden ? 'Turn the Progress counter to Hidden.' : 'The Fellowship is revealed: turn the Progress counter over.');
@@ -178,16 +181,24 @@ export function changes(a: Game, b: Game, me: Side = FP): Change[] {
     else if (now === GONE && inside) say('person', `${who(i)} is out of the game: take the figure and the counter out of the Fellowship box, and the card out of the Guide box.${back}`);
     else if (now === GONE && was >= 0) say('person', `${who(i)} is out of the game: take the figure off the map and put the card away.${back}`, was);
     else if (inside && now >= 0) say('person', `${who(i)} leaves the Fellowship: move the figure to ${regionName(now)}, take the counter out of the Fellowship box, and lay the card on the table in front of ${me === FP ? 'you' : 'the Free Peoples’ side'}.`, now);
+    // Only after an undo:
+    else if (now === IN_FELLOWSHIP) say('person', `${who(i)} is back in the Fellowship: put the figure and the counter in the Fellowship box, and the card in the Guide box.`);
+    else if (now === WAITING) say('person', i === GANDALF_WHITE || i === ARAGORN ? `Take the ${who(i)} marker away, and set the card aside again.` : `Take ${n}’s figure off the map, and set the card aside again.`);
+    else if (was === GONE && now >= 0) say('person', `${who(i)} is back in the game: put the figure in ${regionName(now)}.`, now);
     else if (was === WAITING && now >= 0) say('person', `Put ${n}’s figure in ${regionName(now)}, with the card beside the board.`, now);
   }
   if (a.guide !== b.guide) say('person', b.guide === GOLLUM ? 'Gollum is now the Guide: put the Gollum card in the Guide box, and the Gollum figure beside the Ring-bearers.' : `${who(b.guide)} is now the Guide: put ${name(b.guide)}’s card on top in the Guide box.`);
   if (a.huntSh !== b.huntSh || a.huntFp !== b.huntFp) say('eye', `Hunt Box: ${count(b.huntSh, me === SH ? 'die of yours' : 'Shadow die', me === SH ? 'dice of yours' : 'Shadow dice')}${b.huntFp ? ` and ${b.huntFp} ${me === SH ? 'of the Free Peoples' : 'of yours'}` : ''}.`);
-  for (const p of [0, 1] as const) { const k = a.piles[me][p].length - b.piles[me][p].length; if (k > 0) say('card', `Draw ${count(k, `${p === 0 ? 'Character' : 'Strategy'} card`)}.`); }
+  for (const p of [0, 1] as const) { const k = a.piles[me][p].length - b.piles[me][p].length; if (k > 0) say('card', `Draw ${count(k, `${p === 0 ? 'Character' : 'Strategy'} card`)}.`); else if (k < 0) say('card', `Put the last ${count(-k, `${p === 0 ? 'Character' : 'Strategy'} card`)} you drew back on top of its deck.`); }
   const them = me === FP ? SH : FP, theirs = them === SH ? 'The Shadow’s' : 'The Free Peoples’';
   for (const c of b.table[them]) if (!a.table[them].includes(c)) say('card', `${theirs} ${CARDS[them][c]!.name} stays in play. ${CARDS[them][c]!.does}`);
   for (const c of a.table[them]) if (!b.table[them].includes(c)) say('card', `${theirs} ${CARDS[them][c]!.name} is gone.`);
   for (const c of a.table[me]) if (!b.table[me].includes(c)) say('card', `Take ${CARDS[me][c]!.name} off the table.`);
-  if (b.rings[me] !== a.rings[me]) say('ring', `You have ${count(b.rings[me], 'Elven Ring')}${me === FP ? ' left' : ''}.`);
+  const given = a.rings[FP] - b.rings[FP], used = a.rings[FP] + a.rings[SH] - b.rings[FP] - b.rings[SH];
+  if (given > 0) say('ring', me === FP ? `Turn the Elven Ring you used to its eye side and give it to the Shadow. You have ${count(b.rings[FP], 'Elven Ring')} left.` : 'The Elven Ring they used comes to you, eye side up.');
+  if (given < 0) say('ring', 'Put the Elven Ring back in the Free Peoples’ box, Ring side up.');
+  if (used > 0) say('ring', `The Elven Ring ${me === SH ? 'you' : 'the Shadow'} used is out of the game: take it off the board.`);
+  if (used < 0) say('ring', `Give the Elven Ring back to ${me === SH ? 'your side' : 'the Shadow'}, eye side up.`);
   return out;
 }
 
