@@ -42,6 +42,10 @@ const tap = (page: Page, id: string) => page.locator(`[data-region=${id}]`).disp
 test('says who owns what in the menu', async ({ page }) => {
   await page.getByRole('button', { name: 'Menu' }).click();
   await expect(page.getByText('© 2026 Ian Dela Cruz. All rights reserved.')).toBeVisible();
+  const write = page.getByRole('link', { name: 'Write to us on GitHub' });
+  await expect(write).toBeHidden();
+  await page.getByText('Future expansions').click();
+  await expect(write).toHaveAttribute('href', /war-of-the-ring\/issues\/new$/);
   await page.getByText('Copyright, credits and privacy').click();
   await expect(page.getByText('needs written permission')).toBeVisible();
 });

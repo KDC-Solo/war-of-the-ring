@@ -10,6 +10,7 @@ import { LessonSheet } from './Lessons';
 import { SetupFlow, placeByTap } from './SetupFlow';
 import { Sheet } from './Sheet';
 import { useGame } from './useGame';
+import { Expansions } from './Expansions';
 import { GuideSheet, Welcome } from './Guide';
 import { HistorySheet } from './HistorySheet';
 import { Saves } from './Saves';
@@ -211,6 +212,7 @@ function MenuSheet({ play, settings, screen, onClose, onNew }: { play: Play; set
       <h3>About</h3>
       <p className="hint">Unofficial fan-made companion, not affiliated with or endorsed by Ares Games or Middle-earth Enterprises. You need your own copy of the board game.</p>
       <p className="hint">© 2026 Ian Dela Cruz. All rights reserved. Version {__APP_VERSION__}</p>
+      <Expansions />
       <details className="legal">
         <summary>Copyright, credits and privacy</summary>
         <p className="hint">The copyright covers this app's code, its own text and design, and its drawn map. You are free to play the app. Copying, changing, sharing or selling it needs written permission.</p>

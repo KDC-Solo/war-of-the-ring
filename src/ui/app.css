@@ -160,6 +160,7 @@ tbody tr { border-top: 1px solid var(--line); }
 .found button { width: 100%; min-height: 46px; display: flex; justify-content: space-between; align-items: center; gap: 12px; background: none; border: 0; border-top: 1px solid var(--line); text-align: left; padding: 4px 2px; }
 .found small { color: var(--ink-2); }
 .legal summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; } .legal p { margin-bottom: 8px; }
+.legal summary::after { content: ''; width: 8px; height: 8px; margin: -4px 0 0 10px; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg); } .legal[open] summary::after { margin-top: 5px; transform: rotate(225deg); }
 .key svg { flex: none; }
 .key li { display: flex; gap: 12px; align-items: center; padding: 5px 0; }
 .key path[class^="k-"] { fill: none; } .key-homes { color: var(--ink); } .key .key-homes path { fill: currentColor; }
