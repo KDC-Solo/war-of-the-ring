@@ -47,7 +47,7 @@ export function App() {
   const [marks, setMarks] = useState<Marks | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [found, setFound] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'menu' | 'find' | 'history' | null>(null);
+  const [sheet, setSheet] = useState<'menu' | 'find' | 'history' | 'undo' | null>(null);
   const [guide, setGuide] = useState<string | null>(null);
   /** The lesson page on screen; '' is the list of lessons. */
   const [lesson, setLesson] = useState<string | null>(null);
@@ -89,7 +89,7 @@ export function App() {
       <header className="ribbon">
         <span className="brand">War of the Ring <small>Solo</small></span>
         <button type="button" className="icon-btn" onClick={() => setSheet('find')} aria-label="Find a region"><Icon name="search" /></button>
-        <button type="button" className="icon-btn" onClick={play.table ? play.undo : game.undo} disabled={play.table ? !play.table.canUndo : !game.canUndo} aria-label="Undo"><Icon name="undo" /></button>
+        <button type="button" className="icon-btn" onClick={play.table ? () => setSheet('undo') : game.undo} disabled={play.table ? !play.table.canUndo : !game.canUndo} aria-label="Undo"><Icon name="undo" /></button>
         {play.table && <button type="button" className="icon-btn" onClick={() => setSheet('history')} aria-label="History"><Icon name="history" /></button>}
         <button type="button" className="icon-btn" onClick={() => setGuide('')} aria-label="How to play"><Icon name="help" /></button>
         {screen.canFull && <button type="button" className="icon-btn wide-only" onClick={screen.flipFull} aria-label={screen.full ? 'Leave full screen' : 'Full screen'}><Icon name={screen.full ? 'unfull' : 'full'} /></button>}
@@ -108,12 +108,33 @@ export function App() {
       </aside>
       {selected && <RegionCard id={selected} state={view} onClose={close} onGo={goTo} />}
       {sheet === 'find' && <FindSheet onClose={() => setSheet(null)} onPick={goTo} />}
+      {sheet === 'undo' && play.table && <UndoSheet play={play} onClose={() => setSheet(null)} />}
       {sheet === 'history' && play.table && <HistorySheet me={play.table.me} history={play.table.history} onClose={() => setSheet(null)} onShow={(m, title) => { close(); setSpot(null); setPast({ marks: m, title }); setSheet(null); }} />}
       {guide !== null && <GuideSheet me={me} learning={learning} onLearn={setLesson} chapter={guide} onClose={() => setGuide(null)} />}
       {sitting.away !== null && guide === null && play.table && play.table.stop.type !== 'over' && <Welcome me={play.table.me} g={play.table.g} away={sitting.away} onGuide={() => { sitting.welcomed(); setGuide(''); }} onLearn={setLesson} onClose={sitting.welcomed} />}
       {lesson !== null && <LessonSheet me={me} at={lesson} learning={learning} onGo={setLesson} onClose={() => setLesson(null)} />}
       {sheet === 'menu' && <MenuSheet play={play} settings={{ theme, flip, text, awake, sitting }} screen={screen} onClose={() => setSheet(null)} onNew={() => { close(); play.end(); game.restart(); setSheet(null); }} />}
     </div>
+  );
+}
+
+/** There is no way forward again after an undo, and the real board has to follow. So first say what goes. */
+function UndoSheet({ play, onClose }: { play: Play; onClose: () => void }) {
+  const t = play.table!, step = t.lastStep(), they = t.them === 1 ? 'The Shadow' : 'The Free Peoples';
+  if (!step) return null;
+  return (
+    <Sheet title="Undo your last step?" onClose={onClose}>
+      <div className="undoing">
+        <p><b>{step.mine}</b></p>
+        {step.lines.map((l) => <p key={l}>{l}</p>)}
+        {step.since.length > 0 && <p>{they} acted after that, and this goes back too: <b>{step.since.join(', ')}</b>.</p>}
+        <p className="hint">You cannot redo it. If your board has to change, the app shows what to put back.</p>
+      </div>
+      <div className="sure">
+        <button type="button" className="btn" onClick={onClose}>Keep it</button>
+        <button type="button" className="btn danger" onClick={() => { onClose(); play.undo(); }}>Take it back</button>
+      </div>
+    </Sheet>
   );
 }
 

@@ -180,8 +180,10 @@ test('after an undo it says which places to put back', async ({ page }) => {
     if ((await id(page)) === 'your-turn') break;
   }
   await open(page, 'Undo');
+  await open(page, 'Take it back');
   await expect(page.getByText('Your board already matches.')).toBeVisible();
   await open(page, 'Undo');
+  await open(page, 'Take it back');
   await expect(page.getByRole('heading', { name: 'Put your board back to this' })).toBeVisible();
   await expect(page.getByTestId('todo')).toContainText(place);
   // Still there after the app was closed.

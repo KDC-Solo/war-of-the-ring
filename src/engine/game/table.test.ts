@@ -141,6 +141,21 @@ describe('the history', () => {
       if (t.stop.type === 'rival') expect(told.at(-1)!.side).toBe(t.them);
     }
   }, 30000);
+  it('can say beforehand what an undo takes back', () => {
+    const t = new Table({ v: 1, seed: 8, turns: [], me: FP }, FAST), luck = newGame(3), said = new Set<string>();
+    let followed = 0;
+    expect(t.lastStep()).toBeNull();
+    for (let i = 0; i < 120 && t.stop.type !== 'over'; i++) {
+      const s = t.stop;
+      person(t, luck);
+      const step = t.lastStep()!;
+      if (s.type === 'rival') expect(step.mine).toBe('Going on after the Shadow’s move');
+      if (s.type === 'dice') expect(step.mine).toMatch(/^Your (Action dice|dice roll): /);
+      if (step.since.length) followed++;
+      said.add(step.mine);
+    }
+    expect(said.size).toBeGreaterThan(5); expect(followed).toBeGreaterThan(5);
+  });
   it('says what to put back on the board after one undo or several', () => {
     const t = new Table({ v: 1, seed: 33, turns: [] }, FAST), luck = structuredClone(t.g);
     for (let i = 0; i < 90; i++) person(t, luck);

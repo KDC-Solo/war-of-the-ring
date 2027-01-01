@@ -166,6 +166,7 @@ tbody tr { border-top: 1px solid var(--line); }
 .key path[class^="k-"] { fill: none; } .key-homes { color: var(--ink); } .key .key-homes path { fill: currentColor; }
 .key-homes { gap: 6px !important; } .key-homes svg:not(:first-child) { margin-left: 12px; }
 .k-open { stroke: var(--ink-2); stroke-width: 1.6; } .k-ridge { stroke: var(--ink); stroke-width: 4.5; } .k-river-b { stroke: #4b6f88; stroke-width: 5; } .k-river { stroke: #a9cbdc; stroke-width: 2.6; }
+.undoing { margin-bottom: 14px; } .undoing p { margin: 0 0 8px; }
 .sure { display: flex; flex-wrap: wrap; gap: 8px; } .sure p { width: 100%; }
 
 /* Full screen, installing and updates. */

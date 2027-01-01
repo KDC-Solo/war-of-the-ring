@@ -66,7 +66,14 @@ test('starts the first turn, takes real dice, and moves the Fellowship', async (
   await page.getByRole('button', { name: 'Move the Fellowship' }).click();
   await go(page);
   await expect(page.getByTestId('fellowship')).toContainText('+1');
+  // One stray tap takes nothing back.
   await page.getByRole('button', { name: 'Undo' }).click();
+  const sure = page.getByRole('dialog', { name: 'Undo your last step?' });
+  await expect(sure).toContainText(/The Fellowship moves|Your dice|Going on/);
+  await sure.getByRole('button', { name: 'Keep it' }).click();
+  await expect(page.getByTestId('fellowship')).toContainText('+1');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await sure.getByRole('button', { name: 'Take it back' }).click();
   await expect(page.getByTestId('fellowship')).toContainText('+0');
 });
 

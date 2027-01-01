@@ -7,12 +7,12 @@ import { problem, usedAs, type Act, type Choice } from './actions';
 import { chance, type Ask, type Pick } from './ask';
 import { SKILLS, STYLES, bot, preview, type Player, type Skill } from './bot';
 import { FP, SH, other, type Side } from './board';
-import { changes, describeChoice, items, reason, stepText, type Change, type Item } from './describe';
+import { FACE_NAME, changes, describeChoice, items, reason, stepText, type Change, type Item } from './describe';
 import { combatFits, watch, type Battle, type Tally } from './battle';
 import { CARDS, CREBAIN, pileOf } from './cardlist';
 import { cardProblem } from './cards';
 import { HAND } from './hand';
-import { clone, newGame, type Game } from './state';
+import { clone, newGame, type Face, type Game } from './state';
 import { turn } from './turn';
 
 export interface Entry {
@@ -409,6 +409,24 @@ export class Table {
   rollForMe(): void { this.answer(this.luck); }
 
   get canUndo(): boolean { return this.turns.some((t) => t.log.some((e) => e.h)); }
+  /** What an undo would take back: the person's last step, in words, and what the app has done since. */
+  lastStep(): { mine: string; lines: string[]; since: string[] } | null {
+    const all = this.turns.flatMap((t) => t.log), i = all.findLastIndex((e) => e.h), e = all[i];
+    if (!e) return null;
+    const act = (x: unknown): Choice | null => (x && typeof x === 'object' && 'do' in x ? (x as Choice) : null);
+    const since = all.slice(i + 1).flatMap((x) => { const c = act(x.a); return c ? [describeChoice(this.them, c).title] : []; });
+    const c = act(e.a), card = [e.card ?? []].flat()[0];
+    if (c) { const d = describeChoice(this.me, c); return { mine: d.title, lines: d.lines, since }; }
+    const mine = e.a === null && this.doneWith(all, i) ? `Going on after ${this.them === SH ? 'the Shadow’s' : 'the Free Peoples’'} move`
+      : Array.isArray(e.a) ? (typeof e.a[0] === 'string' ? `Your Action dice: ${e.a.map((f) => FACE_NAME[f as Face]).join(', ')}` : `Your dice roll: ${e.a.join(', ')}`)
+        : card !== undefined ? `Your card: ${CARDS[this.me][card]!.name}` : 'Your last answer';
+    return { mine, lines: [], since };
+  }
+  /** Was this empty answer the "go on" after an action of the app? Then an action of the app came before it, and no other "go on". */
+  private doneWith(all: readonly Entry[], i: number): boolean {
+    for (let k = i - 1; k >= 0; k--) { const a = all[k]!.a; if (a && typeof a === 'object' && 'do' in a) return !all[k]!.h; if (a === null && all[k]!.h) return false; }
+    return false;
+  }
   /** Take back the last thing the person did. */
   undo(): void {
     // The board on the table stays as it is until the person puts it back, even after several undos.
