@@ -3,12 +3,14 @@
 // Everything that happens is a list of answers to the questions the rules ask. So a saved game is the
 // position at the start of each turn plus the answers since, and undo is just leaving off the last ones.
 
-import type { Act, Choice } from './actions';
+import { problem, usedAs, type Act, type Choice } from './actions';
 import { chance, type Ask, type Pick } from './ask';
 import { SKILLS, STYLES, bot, preview, type Player, type Skill } from './bot';
 import { FP, SH, other, type Side } from './board';
 import { changes, describeChoice, items, reason, stepText, type Change, type Item } from './describe';
-import { pileOf } from './cardlist';
+import { combatFits, type Battle } from './battle';
+import { CARDS, pileOf } from './cardlist';
+import { cardProblem } from './cards';
 import { clone, newGame, type Game } from './state';
 import { turn } from './turn';
 
@@ -18,6 +20,8 @@ export interface Entry {
   h?: 1;
   /** Cards from the person's real hand, shown with this answer. */
   card?: number | number[];
+  /** The cards in hand the person had told the app about by then, if that changed. */
+  know?: number[];
 }
 type Packed = Record<string, unknown>;
 /** One thing that happened, for the history: ready to read, without the game that made it. */
@@ -30,18 +34,26 @@ export interface Story {
   items: Item[]; changes: Change[];
   regions: number[]; arrows: [number, number][];
 }
-export interface TurnRecord { start: Packed; shown: number[]; log: Entry[]; story?: Story[] }
+export interface TurnRecord { start: Packed; shown: number[]; known?: number[]; log: Entry[]; story?: Story[] }
 export interface Save {
   v: 1; seed: number; turns: TurnRecord[]; skill?: Skill;
   /** The side the person plays. Older games do not say: the Free Peoples. */
   me?: Side;
   /** After an undo: how the real board still stands, and the cards to take back in hand. */
   back?: { game: Packed; cards: number[] };
+  /** Cards told since the last answer. */
+  know?: number[];
+  /** Cards of each deck the person would rather not tell. */
+  skip?: [number, number];
   /** The history of turns too old to be taken back. */
   past?: Story[];
 }
 /** What the app would do in the person's place. */
-export interface Hint { answer: unknown; why: string | null }
+export interface Hint {
+  answer: unknown; why: string | null;
+  /** The real card to show with the answer. */
+  card?: number;
+}
 
 export type Stop =
   /** The person must decide. */
@@ -60,7 +72,8 @@ export type News =
   | { n: 'rolled'; side: 0 | 1; dice: string[] }
   | { n: 'tile'; tile: number }
   | { n: 'companion'; who: number }
-  | { n: 'stolen' }
+  /** `card`: the one that goes, if the person told the app about it. `rest`: it is one they did not tell. */
+  | { n: 'stolen'; card?: number; rest?: boolean }
   | { n: 'pick'; q: Pick; a: unknown }
   /** Both Combat cards, turned up together (-1: none). */
   | { n: 'cards'; cards: [number, number] };
@@ -91,6 +104,9 @@ export function unpackGame(p: Packed): Game | null {
  */
 export function showCard(g: Game, me: Side, shown: Set<number>, card: number, keep: readonly number[] = []): void {
   if (shown.has(card)) throw new Error('That card has already been played.');
+  putInHand(g, me, card, keep);
+}
+function putInHand(g: Game, me: Side, card: number, keep: readonly number[]): void {
   const hand = g.hands[me];
   if (!hand.includes(card)) {
     const p = pileOf(card), i = hand.findIndex((c) => pileOf(c) === p && !keep.includes(c));
@@ -100,10 +116,12 @@ export function showCard(g: Game, me: Side, shown: Set<number>, card: number, ke
     if (k >= 0) pile[k] = stand;
   }
 }
-/** The cards the person could be holding: not shown yet, from a deck they hold cards of. */
-export function possibleCards(g: Game, shown: ReadonlySet<number>, me: Side = FP): number[] {
-  const holds = [0, 1].map((p) => g.hands[me].some((c) => pileOf(c) === p));
-  return Array.from({ length: 48 }, (_, c) => c).filter((c) => !shown.has(c) && !g.table[me].includes(c) && holds[pileOf(c)]);
+const inDeck = (cards: readonly number[], p: number): number => cards.filter((c) => pileOf(c) === p).length;
+/** The cards the person could be holding: not shown yet, from a deck they hold cards of. `known`: what they told.
+ *  Once every card of a deck is known, it can only be one of those. */
+export function possibleCards(g: Game, shown: ReadonlySet<number>, me: Side = FP, known: readonly number[] = []): number[] {
+  const open = [0, 1].map((p) => inDeck(g.hands[me], p) > inDeck(known, p));
+  return Array.from({ length: 48 }, (_, c) => c).filter((c) => known.includes(c) || (!shown.has(c) && !g.table[me].includes(c) && open[pileOf(c)]));
 }
 
 export class Table {
@@ -113,6 +131,9 @@ export class Table {
   /** The position when the person last acted: the board on the table still looks like this. */
   before!: Game;
   shown = new Set<number>();
+  private told: number[] = [];
+  /** Something was told since the last answer, so the next one has to record it. */
+  private fresh = false;
   /** The app's own player. */
   private rival!: Player;
   private rules!: ReturnType<typeof turn>;
@@ -137,19 +158,50 @@ export class Table {
     this.turns = save.turns;
     this.me = save.me === SH ? SH : FP; this.them = other(this.me);
     if (!this.turns.length) this.turns.push({ start: packGame(newGame(save.seed)), shown: [], log: [] });
-    const back = save.back, game = back && unpackGame(back.game);
+    const { back, know, skip } = save, game = back && unpackGame(back.game);
     this.restore();
+    if (know) this.tell(this.fitting(know));
+    if (skip) save.skip = skip;
     if (back && game) { this.before = game; save.back = back; }
   }
   static start(seed: number, skill: Skill, me: Side = FP): Table { return new Table({ v: 1, seed, turns: [], skill, me }); }
   /** How the app plays the Free Peoples in this game. */
   get style(): (typeof STYLES)[number] { return STYLES[(this.save.seed >>> 3) % STYLES.length]!; }
 
+  // ---- the person's own cards, as far as they care to tell ----
+  /** The cards in hand the person has told the app about. The app's own player never looks at them. */
+  get known(): number[] { return this.told; }
+  /** How many cards of each deck the app does not know. */
+  get unknown(): [number, number] { const h = this.g.hands[this.me]; return [inDeck(h, 0) - inDeck(this.told, 0), inDeck(h, 1) - inDeck(this.told, 1)]; }
+  /** How many of those it has not asked about yet. */
+  get unasked(): [number, number] { const u = this.unknown, s = this.save.skip ?? [0, 0]; return [Math.max(0, u[0] - s[0]), Math.max(0, u[1] - s[1])]; }
+  /** "Do not ask me about these." */
+  skipCards(): void { this.save.skip = this.unknown; }
+  /** What the person could be holding. */
+  possible(): number[] { return possibleCards(this.g, this.shown, this.me, this.told); }
+  /** The person says what they hold: the whole list each time, so that it can also be put right. */
+  tell(cards: readonly number[]): void {
+    const list = [...new Set(cards)], hand = this.g.hands[this.me];
+    for (const p of [0, 1]) if (inDeck(list, p) > inDeck(hand, p)) throw new Error('You do not hold that many cards of that deck.');
+    if (list.some((c) => this.shown.has(c) || this.g.table[this.me].includes(c))) throw new Error('That card has already been played.');
+    this.learn(list);
+    this.save.know = list; this.fresh = true;
+  }
+  private learn(list: readonly number[]): void {
+    for (const c of list) putInHand(this.g, this.me, c, list);
+    this.told = [...list];
+  }
+  /** Those of these cards that could be in hand now, the first ones first. */
+  private fitting(cards: readonly number[]): number[] {
+    const room = [0, 1].map((p) => inDeck(this.g.hands[this.me], p));
+    return [...new Set(cards)].filter((c) => !this.shown.has(c) && !this.g.table[this.me].includes(c) && room[pileOf(c)]!-- > 0);
+  }
+
   /** Replay the last turn on record. */
   private restore(): void {
     const t = this.turns[this.turns.length - 1]!, g = unpackGame(t.start);
     if (!g) throw new Error('This saved game does not fit this version.');
-    this.begin(g, t.shown);
+    this.begin(g, t.shown, t.known);
     const log = t.log.splice(0);
     t.story = [];
     this.go(log);
@@ -179,8 +231,8 @@ export class Table {
     if (done) (this.turns[this.turns.length - 1]!.story ??= []).push(done);
     this.page = { side, choice, from: clone(this.g), news: [] };
   }
-  private begin(g: Game, shown: Iterable<number>): void {
-    this.g = g; this.before = clone(g); this.shown = new Set(shown); this.news = [{ n: 'turn', turn: g.turn + 1 }];
+  private begin(g: Game, shown: Iterable<number>, known: readonly number[] = []): void {
+    this.g = g; this.told = [...known]; this.before = clone(g); this.shown = new Set(shown); this.news = [{ n: 'turn', turn: g.turn + 1 }];
     this.rival = bot(this.them, g.seed ^ 0x2f6b, this.level ?? SKILLS[this.save.skill ?? 'hard'], this.them === FP ? this.style.mind : undefined);
     this.adviser = bot(this.me, g.seed ^ 0x51c3, { samples: 4, noise: 0 });
     this.page = { side: -1, choice: null, from: clone(g), news: [] };
@@ -198,6 +250,7 @@ export class Table {
       if (this.doing && (!q || (q.type === 'pick' && q.why === 'action'))) {
         const e = replay.shift();
         if (!e) { this.stop = { type: 'rival', act: this.doing }; return; }
+        if (e.know) this.learn(e.know);
         this.log.push(e); this.settled();
         this.doing = null;
         continue;
@@ -206,9 +259,9 @@ export class Table {
         // Once only: an ended game may be looked at again.
         if (this.page.choice || this.page.news.length || changes(this.page.from, this.g, this.me).length) this.turnPage(-1, null);
         if (this.g.winner >= 0) { this.stop = { type: 'over' }; return; }
-        this.turns.push({ start: packGame(this.g), shown: [...this.shown], log: [], story: [] });
+        this.turns.push({ start: packGame(this.g), shown: [...this.shown], ...(this.told.length ? { known: [...this.told] } : {}), log: [], story: [] });
         const kept = this.news;
-        this.begin(this.g, this.shown);
+        this.begin(this.g, this.shown, this.told);
         // Anything told after the last stop still has to be shown.
         this.news = [...kept, ...this.news];
         continue;
@@ -229,20 +282,25 @@ export class Table {
   private settled(): void { this.before = clone(this.g); this.news = []; delete this.save.back; }
   private take(q: Ask, e: Entry): void {
     if (e.h) this.settled();
-    if (e.card !== undefined) { const cards = [e.card].flat(); for (const c of cards) { showCard(this.g, this.me, this.shown, c, cards); this.shown.add(c); } this.paid = cards; }
+    if (e.know) this.learn(e.know);
+    if (e.card !== undefined) { const cards = [e.card].flat(); for (const c of cards) {
+      // A card nobody mentioned takes the place of one the app did not know, or else of one it was told wrongly.
+      const p = pileOf(c), spare = this.g.hands[this.me].some((x) => pileOf(x) === p && !cards.includes(x) && !this.told.includes(x));
+      showCard(this.g, this.me, this.shown, c, spare ? [...cards, ...this.told] : cards); this.shown.add(c); } this.paid = cards; }
     const a = e.a;
     if (q.type === 'pick' && q.why === 'action') this.turnPage(q.side, a as Choice);
-    this.tell(q, a);
+    this.note(q, a);
     if (q.type === 'pick' && q.why === 'action') { this.rival.begin!(this.g, q.side, a as Choice); this.adviser.begin!(this.g, q.side, a as Choice); this.doing = q.side === this.them ? (a as Choice) : null; this.from = this.doing ? clone(this.g) : null; }
     this.rival.heard!(q, a); this.adviser.heard!(q, a);
     this.log.push(e);
     this.now = this.rules.next(a);
+    this.told = this.told.filter((c) => this.g.hands[this.me].includes(c));
   }
-  private tell(q: Ask, a: unknown): void {
+  private note(q: Ask, a: unknown): void {
     const say = (n: News): void => { this.news.push(n); this.page.news.push(n); };
     if (q.type === 'dice') return say({ n: 'dice', q, dice: a as number[] });
     if (q.type === 'action_dice') return say({ n: 'rolled', side: q.side, dice: a as string[] });
-    if (q.type === 'blind') return say(q.why === 'tile' ? { n: 'tile', tile: a as number } : q.why === 'companion' ? { n: 'companion', who: a as number } : { n: 'stolen' });
+    if (q.type === 'blind') return say(q.why === 'tile' ? { n: 'tile', tile: a as number } : q.why === 'companion' ? { n: 'companion', who: a as number } : this.told.includes(a as number) ? { n: 'stolen', card: a as number } : { n: 'stolen', ...(this.told.some((c) => pileOf(c) === 0) ? { rest: true } : {}) });
     if (q.why === 'action') return say({ n: 'choice', side: q.side, choice: a as Choice });
     if (q.why === 'combat_card') {
       // The first card stays face down until the second player has chosen.
@@ -258,21 +316,38 @@ export class Table {
   answer(a: unknown, card?: number | number[]): void {
     const stop = this.stop;
     if (stop.type === 'over') return;
+    const know = this.fresh ? { know: [...this.told] } : {};
+    this.fresh = false; delete this.save.know;
     if (stop.type === 'rival') {
-      this.log.push({ a: null, h: 1 });
+      this.log.push({ a: null, h: 1, ...know });
       this.settled(); this.doing = null;
-    } else this.take(stop.q, { a, h: 1, ...(card !== undefined ? { card } : {}) });
+    } else this.take(stop.q, { a, h: 1, ...(card !== undefined ? { card } : {}), ...know });
     this.go();
+    if (this.save.skip) { const u = this.unknown, s = this.save.skip; this.save.skip = [Math.min(s[0], u[0]), Math.min(s[1], u[1])]; }
   }
-  /** What the app would do here. It does not know the person's cards, so it leaves those out. */
+  /** What the app would do here. Of the person's cards it considers only those they told it about. */
   hint(): Hint | null {
-    const s = this.stop;
-    if (s.type !== 'pick' || s.q.why === 'combat_card' || s.q.why === 'next_card' || s.q.why === 'discard') return null;
+    const s = this.stop, { me } = this;
+    if (s.type !== 'pick') return null;
     const g = clone(this.g), q = s.q;
+    if (q.why === 'combat_card' || q.why === 'next_card' || q.why === 'discard') {
+      const all = this.unknown[0] + this.unknown[1] === 0;
+      if (!this.told.length || (q.why === 'discard' && !all)) return null;
+      const options = q.why === 'discard' ? [...this.told]
+        : q.why === 'next_card' ? [-1, ...this.told.filter((c) => pileOf(c) === 0 && !cardProblem(g, me, c))]
+          // What is already on the table can be used too.
+          : [-1, ...this.told.filter((c) => combatFits(g, (q.about as { battle: Battle }).battle, me, CARDS[me][c]!.combat, false)), ...(q.options as number[]).filter((c) => g.table[me].includes(c))];
+      const answer = this.adviser.decide({ ...q, options } as Pick, g) as number;
+      return { answer, why: null, ...(answer >= 0 && !g.table[me].includes(answer) ? { card: answer } : {}) };
+    }
     if (q.why !== 'action') return { answer: this.adviser.decide(q, g), why: null };
     const options = (q.options as Choice[]).filter((c) => c.do !== 'die' || c.act.a !== 'card');
+    for (const card of this.told) {
+      const act: Act = { a: 'card', card };
+      if (!problem(g, me, act)) for (const die of new Set(g.dice[me])) if (usedAs(g, me, die, act)) options.push({ do: 'die', die, act });
+    }
     const answer = this.adviser.decide({ ...q, options }, g) as Choice;
-    return { answer, why: answer.do === 'die' && answer.act.a !== 'skip' ? reason(g, preview(g, this.me, answer, 7), this.me, this.me) : null };
+    return { answer, why: answer.do === 'die' && answer.act.a !== 'skip' ? reason(g, preview(g, this.me, answer, 7), this.me, this.me) : null, ...(answer.do === 'die' && answer.act.a === 'card' ? { card: answer.act.card } : {}) };
   }
   /** Let the app roll for the person. */
   rollForMe(): void { this.answer(this.luck); }
@@ -281,7 +356,7 @@ export class Table {
   /** Take back the last thing the person did. */
   undo(): void {
     // The board on the table stays as it is until the person puts it back, even after several undos.
-    const { back } = this.save, game = back ? back.game : packGame(this.g), had = [...(back?.cards ?? []), ...this.shown];
+    const { back } = this.save, game = back ? back.game : packGame(this.g), had = [...(back?.cards ?? []), ...this.shown], told = this.told;
     while (this.turns.length) {
       const log = this.log;
       let i = log.length - 1;
@@ -292,7 +367,12 @@ export class Table {
     }
     this.restore();
     this.before = unpackGame(game)!;
-    this.save.back = { game, cards: [...new Set(had)].filter((c) => !this.shown.has(c)) };
+    const cards = [...new Set(had)].filter((c) => !this.shown.has(c));
+    this.save.back = { game, cards };
+    // What the person told stays told: the cards they still held, and those they take back.
+    const list = this.fitting([...this.told.filter((c) => told.includes(c) || cards.includes(c)), ...(told.length || this.told.length ? cards : []), ...told]);
+    delete this.save.know; this.fresh = false;
+    if (list.length !== this.told.length || list.some((c) => !this.told.includes(c))) this.tell(list);
   }
 }
 export type { Act };

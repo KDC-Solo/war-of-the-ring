@@ -6,20 +6,21 @@ import type { Figures } from '../engine/setup';
 import type { March } from '../engine/game/army';
 import type { Pick } from '../engine/game/ask';
 import type { Skill } from '../engine/game/bot';
-import { advanceProblem, combatFits, type Battle, type Loss } from '../engine/game/battle';
+import { advanceProblem, combatFits, combatProblem, type Battle, type Loss } from '../engine/game/battle';
 import { ADJ, FP, MINAS_TIRITH, SH, at, regionName, type Side } from '../engine/game/board';
-import { BALROG, CARDS, DENETHORS_FOLLY, pileOf } from '../engine/game/cardlist';
+import { BALROG, CARDS, COMBAT, DENETHORS_FOLLY, pileOf } from '../engine/game/cardlist';
 import { cardProblem, customProblem, travelReach, type Host, type Travel } from '../engine/game/cards';
 import { FACE_NAME, changes, describeChoice, idOf, items, nationName, reason, tileText, who, type Army, type Change, type Item } from '../engine/game/describe';
 import { CHARACTERS, DIE, IN_FELLOWSHIP, armyAt, copyStack, emptyStack, onTable, stackUnits, victoryPoints, type Face, type Game, type Stack } from '../engine/game/state';
-import { possibleCards, type Stop, type Table } from '../engine/game/table';
+import type { Stop, Table } from '../engine/game/table';
 import { ActionPanel, type PanelProps } from './ActionPanel';
 import { ArmyEditor } from './ArmyEditor';
 import { ArmyRow } from './ArmyRow';
 import { FellowshipRow } from './Fellowship';
 import { COUNTER, NationsRow, RingCount, StepPicture } from './pictures';
 import type { Marks } from './BoardMap';
-import { CardPicker } from './CardPicker';
+import { CardPicker, type Barred } from './CardPicker';
+import { AskCards, CardsButton, MyCards, type Page } from './MyCards';
 import { DieFace, Pips } from './dice';
 import { Icon } from './icons';
 import type { Play } from './usePlay';
@@ -106,20 +107,24 @@ export function PlayFlow({ play, onMarks, sitting, onGuide, onLearn, spot, onSpo
   const news = useMemo(() => items(t.news, t.me), [t, beat]);
   const { back } = t.save;
   const board = useMemo((): Change[] => [...changes(t.before, t.g, t.me), ...(back?.cards ?? []).map((c): Change => ({ c: 'say', icon: 'card', text: `Take ${CARDS[t.me][c]!.name} back into your hand.` }))], [t, beat]);
-  const props: PanelProps = { t, beat, onAnswer: play.answer, onMarks };
+  const [page, setPage] = useState<Page | null>(null);
+  const hand = t.g.hands[t.me].length > 0 && <CardsButton t={t} onOpen={() => setPage('list')} />;
+  const props: PanelProps = { t, beat, onAnswer: play.answer, onMarks, hand };
+  const ask = sitting.asks && <AskCards t={t} onOpen={setPage} onSkip={play.skipCards} />;
   useEffect(() => () => onMarks(null), [onMarks]);
   const s = t.stop;
   // After the Shadow's move the board is matched there, so this is about your own.
   const topic = TOPIC[s.type === 'pick' ? s.q.why : s.type === 'dice' ? (s.q.type === 'action_dice' ? 'action_dice' : s.q.why) : s.type];
   const reminder = topic && <Reminder key={topic} me={t.me} topic={topic} sitting={sitting} onGuide={onGuide} onLearn={onLearn} />;
-  const recap = <>{news.length > 0 && <NewsList list={news} />}{back && <Undone same={!board.length} />}<Board list={board} title={back ? 'Put your board back to this' : 'Your board now'} {...{ spot, onSpot }} /></>;
+  const recap = <>{news.length > 0 && <NewsList list={news} />}{back && <Undone same={!board.length} />}<Board list={board} title={back ? 'Put your board back to this' : 'Your board now'} {...{ spot, onSpot }} />{ask}</>;
   return (
     <>
+      {page !== null && <MyCards t={t} page={page} onPage={setPage} onTell={play.tell} onClose={() => setPage(null)} />}
       <Score g={t.g} me={t.me} />
       <FellowshipRow g={t.g} me={t.me} />
       <NationsRow g={t.g} />
       {play.trouble && <p className="warn" role="alert">{play.trouble}</p>}
-      {s.type === 'rival' ? <RivalMove key={beat} {...props} stop={s} news={news} board={board} {...{ spot, onSpot }} reminder={reminder} />
+      {s.type === 'rival' ? <RivalMove key={beat} {...props} stop={s} news={news} board={board} ask={ask} {...{ spot, onSpot }} reminder={reminder} />
         : s.type === 'dice' ? <RollPanel key={beat} {...props} stop={s} onRoll={play.roll} recap={recap} reminder={reminder} />
           : s.type === 'over' ? <Over key={beat} t={t} onMarks={onMarks} recap={recap} onNew={play.end} />
             : s.q.why === 'action' ? <ActionPanel {...props} news={recap} reminder={reminder} />
@@ -128,7 +133,7 @@ export function PlayFlow({ play, onMarks, sitting, onGuide, onLearn, spot, onSpo
   );
 }
 
-function RivalMove({ t, beat, onAnswer, onMarks, stop, news, board, reminder, spot, onSpot }: PanelProps & Spotting & { stop: Extract<Stop, { type: 'rival' }>; news: Item[]; board: Change[]; reminder: ReactNode }) {
+function RivalMove({ t, beat, onAnswer, onMarks, hand, ask, stop, news, board, reminder, spot, onSpot }: PanelProps & Spotting & { ask: ReactNode; stop: Extract<Stop, { type: 'rival' }>; news: Item[]; board: Change[]; reminder: ReactNode }) {
   const them = t.them, theirs = sideCls(them), told = describeChoice(them, stop.act), why = t.from ? reason(t.from, t.g, them, t.me) : null;
   const touched = board.flatMap((x) => (x.c === 'region' ? [x.region] : []));
   useLayoutEffect(() => {
@@ -145,6 +150,8 @@ function RivalMove({ t, beat, onAnswer, onMarks, stop, news, board, reminder, sp
         <NewsList list={news} />
         {t.save.back && <Undone same={!board.length} />}
         <Board list={board} title="Change your board to match" {...{ spot, onSpot }} />
+        {ask}
+        {hand}
         {reminder}
       </div>
       <footer className="panel-foot"><button type="button" className="btn primary" onClick={() => onAnswer(null)}>{board.length ? 'Board matches, go on' : 'Go on'}</button></footer>
@@ -253,14 +260,15 @@ function wording(q: Pick, g: Game): { title: string; hint?: string; label: (o: u
   }
 }
 
-function Question({ t, beat, q, onAnswer, onMarks, recap: before, reminder }: PanelProps & { q: Pick; recap: ReactNode; reminder: ReactNode }) {
+function Question({ t, beat, q, onAnswer, onMarks, hand, recap: before, reminder }: PanelProps & { q: Pick; recap: ReactNode; reminder: ReactNode }) {
   const g = t.g, recap = before;
-  if (q.why === 'combat_card' || q.why === 'next_card') return <CardQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
-  if (q.why === 'card_companions' && q.options.some((o) => typeof o === 'object' && o !== null)) return <GroupQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
-  if (q.why === 'card_army' && !q.about) return <SpellQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
-  if (q.why === 'card_army') return <ArmyQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
-  if (q.why === 'card_nazgul') return <FlightQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
-  if (q.why === 'advance') return <AdvanceQuestion {...{ t, beat, q, onAnswer, onMarks, recap }} />;
+  if (q.why === 'combat_card' || q.why === 'next_card') return <CardQuestion {...{ t, beat, q, onAnswer, onMarks, hand, recap }} />;
+  if (q.why === 'card_companions' && q.options.some((o) => typeof o === 'object' && o !== null)) return <GroupQuestion {...{ t, beat, q, onAnswer, onMarks, hand, recap }} />;
+  if (q.why === 'card_army' && !q.about) return <SpellQuestion {...{ t, beat, q, onAnswer, onMarks, hand, recap }} />;
+  if (q.why === 'card_army') return <ArmyQuestion {...{ t, beat, q, onAnswer, onMarks, hand, recap }} />;
+  if (q.why === 'card_nazgul') return <FlightQuestion {...{ t, beat, q, onAnswer, onMarks, hand, recap }} />;
+  if (q.why === 'advance') return <AdvanceQuestion {...{ t, beat, q, onAnswer, onMarks, hand, recap }} />;
+  if (q.why === 'discard') return <DiscardQuestion {...{ t, beat, q, onAnswer, onMarks, hand, recap }} />;
   const w = wording(q, g), seen = new Set<string>();
   const options: Option[] = q.options.flatMap((value) => {
     const label = w.label(value), key = `${label as string}`;
@@ -270,7 +278,7 @@ function Question({ t, beat, q, onAnswer, onMarks, recap: before, reminder }: Pa
     const r = w.region?.(value);
     return [{ label, value, key, ...(r !== undefined && r >= 0 ? { region: r } : {}) }];
   });
-  const more = <>{options.length > 1 && <Hint t={t} beat={beat} onUse={onAnswer} say={(h) => w.label(h.answer)} />}{reminder}</>;
+  const more = <><div className="aid">{options.length > 1 && <Hint t={t} beat={beat} onUse={onAnswer} say={(h) => w.label(h.answer)} />}{hand}</div>{reminder}</>;
   return <Choose key={beat} {...{ beat, onAnswer, onMarks, recap, options, more }} title={w.title} {...(w.hint ? { hint: w.hint } : {})} />;
 }
 
@@ -296,14 +304,31 @@ function Choose({ beat, title, hint, options, onAnswer, onMarks, recap, more }: 
   );
 }
 
-function CardQuestion({ t, beat, q, onAnswer, onMarks, recap }: PanelProps & { q: Pick; recap: ReactNode }) {
+/** Too many cards. Those the app was told about have a name; the others it can only tell by their deck. */
+function DiscardQuestion({ t, beat, q, onAnswer, onMarks, hand, recap }: PanelProps & { q: Pick; recap: ReactNode }) {
+  const w = wording(q, t.g), held = t.g.hands[t.me];
+  // The hand may have been told since the question was asked, so look at the hand and not at the question.
+  const options: Option[] = [
+    ...t.known.map((c) => ({ label: CARDS[t.me][c]!.name, value: c, key: `known-${c}` })),
+    ...[0, 1].flatMap((p) => { const c = held.find((x) => pileOf(x) === p && !t.known.includes(x)); return c === undefined ? [] : [{ label: t.known.length ? `${w.label(c) as string} the app does not know` : w.label(c), value: c, key: `deck-${p}` }]; }),
+  ];
+  const send = (a: unknown) => (t.known.includes(a as number) ? onAnswer(a, a as number) : onAnswer(a));
+  const more = <div className="aid">{t.unknown[0] + t.unknown[1] === 0 && <Hint t={t} beat={beat} onUse={send} say={(h) => <span>Discard <b>{CARDS[t.me][h.answer as number]!.name}</b></span>} />}{hand}</div>;
+  return <Choose {...{ beat, onMarks, recap, options, more }} title={w.title} {...(w.hint ? { hint: w.hint } : {})} onAnswer={send} />;
+}
+
+function CardQuestion({ t, beat, q, onAnswer, onMarks, hand, recap }: PanelProps & { q: Pick; recap: ReactNode }) {
   const me = t.me, combat = q.why === 'combat_card', b = combat ? (q.about as { battle: Battle; facing: number }) : null;
   const [card, setCard] = useState<number | null>(null);
-  const cards = useMemo(() => {
-    const real = possibleCards(t.g, t.shown, me);
+  const { cards, barred: not } = useMemo(() => {
+    const real = t.possible(), cards: number[] = [], barred: Barred[] = [];
     // The Balrog can also be played from the table.
     if (combat && me === SH && onTable(t.g, SH, BALROG)) real.push(BALROG);
-    return combat ? real.filter((c) => combatFits(t.g, b!.battle, me, CARDS[me][c]!.combat, false)) : real.filter((c) => pileOf(c) === 0 && !cardProblem(t.g, FP, c));
+    for (const card of real) {
+      const why = combat ? combatProblem(t.g, b!.battle, me, CARDS[me][card]!.combat) : pileOf(card) === 0 ? cardProblem(t.g, FP, card) : 'Only a Character card can follow here.';
+      if (why) barred.push({ card, why }); else cards.push(card);
+    }
+    return { cards, barred };
   }, [beat]);
   // The rules may forbid any card at all here.
   const barred = combat && me === FP && barredHere(t.g, b!.battle);
@@ -315,7 +340,8 @@ function CardQuestion({ t, beat, q, onAnswer, onMarks, recap }: PanelProps & { q
         {b && <p className="kicker">Battle at {regionName(b.battle.to)}, round {b.battle.round}</p>}
         <h1>{combat ? 'Play a Combat card?' : 'Play another Character card?'}</h1>
         {b && b.facing >= 0 && <p>{me === FP ? 'The Shadow has' : 'The Free Peoples have'} put down a <b>{b.facing === 0 ? 'Character' : 'Strategy'}</b> card, face down.</p>}
-        {barred ? <p className="hint">You cannot play Combat cards here now.</p> : <CardPicker side={me} cards={cards} combat={combat} chosen={card} onPick={setCard} />}
+        {barred ? <p className="hint">You cannot play Combat cards here now.</p> : <CardPicker side={me} cards={cards} barred={not} mine={t.known} combat={combat} chosen={card} onPick={setCard} />}
+        <div className="aid">{!barred && t.known.length > 0 && <Hint t={t} beat={beat} onUse={(a, c) => onAnswer(a, c)} say={(h) => { const c = h.answer as number; return c < 0 ? 'Play no card' : <span><b>{combat ? CARDS[me][c]!.combat : CARDS[me][c]!.name}</b>{combat && <small>{COMBAT[CARDS[me][c]!.combat].does}</small>}</span>; }} />}{hand}</div>
       </div>
       <footer className="panel-foot">
         <button type="button" className={`btn${card === null ? ' primary' : ''}`} onClick={() => onAnswer(-1)}>No card</button>
@@ -454,7 +480,7 @@ export function Begin({ side, onLearn, onStart }: { side: 'free' | 'shadow'; onL
           <li><Icon name="undo" size={26} /><span><b>Undo</b> takes back your last step, as far as you like within the last turns.</span></li>
         </ul>
         {dark && <p>You meet one of three opponents: one walks steadily, one runs for Mount Doom, one takes the war to you. The app tells you which one when the game ends.</p>}
-        <p className="hint">The app never sees your cards. It only counts how many you hold.</p>
+        <p className="hint">The app cannot see your cards. Tell it which ones you hold, if you like, and its suggestions get better.</p>
         <button type="button" className="btn" onClick={() => onLearn('first')}>See a sample first turn</button>
         <h2 id="skill">How strong {dark ? 'are the Free Peoples' : 'is the Shadow'}?</h2>
         <div className="choices" role="group" aria-labelledby="skill">{SKILL_TEXT.map(([k, name]) => <button key={k} type="button" className="btn" aria-pressed={skill === k} onClick={() => setSkill(k)}>{name}</button>)}</div>

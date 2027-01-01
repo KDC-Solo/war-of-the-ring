@@ -4,7 +4,7 @@
 
 import { choices, take, type Act, type Choice } from './actions';
 import { chance, type Ask, type Pick, type Rules } from './ask';
-import { defenders, type Battle, type Loss } from './battle';
+import { combatFits, defenders, type Battle, type Loss } from './battle';
 import { DIST, FANGORN, FP, HOME, MINAS_MORGUL, MORANNON, N, NAT, RN, SET, SH, STRONGHOLD, VP, other, type Side } from './board';
 import { CARDS, STAYS, pileOf } from './cardlist';
 import { cardProblem } from './cards';
@@ -249,9 +249,10 @@ export function blindfold(g: Game, side: Side, seed: number): void {
   g.seed = seed;
   const o = other(side);
   for (const p of [0, 1] as const) {
-    shuffle(g, g.piles[side][p]);
+    shuffle(g, g.piles[side][p].sort((a, b) => a - b));
     const mine = g.hands[o].map((c, i) => [c, i] as const).filter(([c]) => pileOf(c) === p), pile = g.piles[o][p];
-    const all = shuffle(g, [...mine.map(([c]) => c), ...pile]);
+    // Sorted first, so that where a card really is cannot tip the scales.
+    const all = shuffle(g, [...mine.map(([c]) => c), ...pile].sort((a, b) => a - b));
     for (const [, i] of mine) g.hands[o][i] = all.pop()!;
     for (let i = 0; i < pile.length; i++) pile[i] = all[i]!;
   }
@@ -395,7 +396,9 @@ export function bot(side: Side, seed = 1, level: Level = FULL, mind: Mind = MIND
         if (r.done) return undefined;
         blindfold(h, side, s);
         if (facing >= 0) {
-          const guess = ((r.value as Pick).options as number[]).filter((c) => c >= 0 && pileOf(c) === facing);
+          // Any unseen card of that deck that fits the battle, and not the ones really in the other hand.
+          const o = other(side), { battle } = (r.value as Pick).about as { battle: Battle };
+          const guess = [...h.hands[o], ...h.piles[o][facing as 0 | 1]].filter((c) => pileOf(c) === facing && combatFits(h, battle, o, CARDS[o][c]!.combat, false));
           r = rules.next(guess.length ? guess[(s >>> 8) % guess.length] : -1);
           while (!r.done && !(r.value.type === 'pick' && r.value.why === 'combat_card' && r.value.side === side)) r = rules.next(r.value.type === 'pick' ? quick(r.value, h) : chance(h, r.value));
           if (r.done) return undefined;

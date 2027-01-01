@@ -178,6 +178,7 @@ function SettingsMenu({ settings: { theme, flip, text, awake, sitting } }: { set
       {canStayAwake() && <Switch on={awake.on} label="Keep the screen awake" note={awake.on && !awake.held ? 'Tap anywhere to start it' : 'While the app is open'} onFlip={() => awake.setOn(!awake.on)} />}
       <Switch on={theme === 'dark'} label="Night colours" onFlip={flip} />
       <Switch on={sitting.reminders} label="Reminders" note="Short rules at each step" onFlip={() => sitting.setReminders(!sitting.reminders)} />
+      <Switch on={sitting.asks} label="Ask which cards I draw" note="For better suggestions" onFlip={() => sitting.setAsks(!sitting.asks)} />
     </section>
   );
 }

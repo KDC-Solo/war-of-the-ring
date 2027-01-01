@@ -71,6 +71,8 @@ export function useSitting() {
   const [away, setAway] = useState<number | null>(() => { const last = Number(get('wotr.lastUsed')); return last && Date.now() - last > BREAK ? last : null; });
   const [seen, setSeen] = useState<string[]>(() => { try { return away ? [] : (JSON.parse(get('wotr.seen') ?? '[]') as string[]); } catch { return []; } });
   const [reminders, setReminders] = useState(() => get('wotr.reminders') !== 'off');
+  const [asks, setAsks] = useState(() => get('wotr.askCards') !== 'off');
+  useEffect(() => { put('wotr.askCards', asks ? 'on' : 'off'); }, [asks]);
   useEffect(() => { put('wotr.seen', JSON.stringify(seen)); }, [seen]);
   useEffect(() => { put('wotr.reminders', reminders ? 'on' : 'off'); }, [reminders]);
   useEffect(() => {
@@ -81,6 +83,6 @@ export function useSitting() {
     document.addEventListener('pointerdown', used, true);
     return () => { document.removeEventListener('visibilitychange', check); document.removeEventListener('pointerdown', used, true); };
   }, []);
-  return { away, welcomed: () => setAway(null), seen, saw: (k: string) => setSeen((l) => (l.includes(k) ? l : [...l, k])), reminders, setReminders };
+  return { away, welcomed: () => setAway(null), seen, saw: (k: string) => setSeen((l) => (l.includes(k) ? l : [...l, k])), reminders, setReminders, asks, setAsks };
 }
 export type Sitting = ReturnType<typeof useSitting>;

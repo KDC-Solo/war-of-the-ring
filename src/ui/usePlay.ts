@@ -24,6 +24,8 @@ export function usePlay() {
   const answer = useCallback((a: unknown, card?: number | number[]) => { if (table) act(table, () => table.answer(a, card)); }, [table, act]);
   const roll = useCallback(() => { if (table) act(table, () => table.rollForMe()); }, [table, act]);
   const undo = useCallback(() => { if (table) act(table, () => table.undo()); }, [table, act]);
-  return { table, beat, trouble, start, end, adopt, answer, roll, undo };
+  const tell = useCallback((cards: number[]) => { if (table) act(table, () => table.tell(cards)); }, [table, act]);
+  const skipCards = useCallback(() => { if (table) act(table, () => table.skipCards()); }, [table, act]);
+  return { table, beat, trouble, start, end, adopt, answer, roll, undo, tell, skipCards };
 }
 export type Play = ReturnType<typeof usePlay>;

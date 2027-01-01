@@ -4,11 +4,14 @@ import { useState } from 'react';
 import { DIST, FP, MINAS_MORGUL, MORANNON, regionName, type Side } from '../engine/game/board';
 import { who } from '../engine/game/describe';
 import { nextHunt } from '../engine/game/hunt';
-import { CHARACTERS, companions, type Game } from '../engine/game/state';
+import { ARAGORN, CHARACTERS, GANDALF, GANDALF_WHITE, GONE, STRIDER, WAITING, companions, type Game } from '../engine/game/state';
 import { Sheet } from './Sheet';
 
 const count = (k: number, one: string) => `${k} ${one}${k === 1 ? '' : 's'}`;
 const short = (i: number) => who(i).replace(' the Grey', '');
+
+/** Companions no longer with the Ring: on the map, or lost. Gandalf and Strider may have come back as someone greater. */
+const gone = (g: Game, i: number): boolean => CHARACTERS[i]!.side === FP && (g.chr[i]! >= 0 || (g.chr[i] === GONE && !(i === GANDALF && g.chr[GANDALF_WHITE] !== WAITING) && !(i === STRIDER && g.chr[ARAGORN] !== WAITING)));
 
 /** The Fellowship Track as it should look on the board, both counters in place. */
 const Track = ({ g }: { g: Game }) => {
@@ -24,13 +27,14 @@ export function FellowshipRow({ g, me }: { g: Game; me: Side }) {
   const [open, setOpen] = useState(false);
   const mine = me === FP, inMordor = g.mordor >= 0, state = g.hidden ? 'Hidden' : 'Revealed';
   const { dice, need, rerolls, chance } = nextHunt(g), percent = `${Math.round(chance * 100)}%`;
-  const inside = companions(g), road = Math.min(DIST[g.region]![MORANNON]!, DIST[g.region]![MINAS_MORGUL]!), left = road - g.progress;
+  const inside = companions(g), away = [...Array(CHARACTERS.length).keys()].filter((i) => gone(g, i)), road = Math.min(DIST[g.region]![MORANNON]!, DIST[g.region]![MINAS_MORGUL]!), left = road - g.progress;
   const They = mine ? 'You' : 'They';
   return (
     <>
       <button type="button" className="fellow" data-testid="fellowship" onClick={() => setOpen(true)}>
         <span><small>Fellowship, {state.toLowerCase()}</small><b>{inMordor ? `Mordor, step ${g.mordor}/5` : `${regionName(g.region)} +${g.progress}`}</b></span>
         <span><small>Guide</small><b>{short(g.guide)}</b></span>
+        <span><small>Companions</small><b>{inside.length} of 7</b></span>
         <span><small>Next move</small><b>{!g.hidden ? 'Hide first' : inMordor ? 'Draws a tile' : `${percent} found`}</b></span>
       </button>
       {open && (
@@ -56,8 +60,12 @@ export function FellowshipRow({ g, me }: { g: Game; me: Side }) {
             <dd><b>{g.corruption}</b> of 12. At 12 the Shadow wins.</dd>
             <dt>Guide</dt>
             <dd><b>{who(g.guide)}</b>. {mine ? 'The Guide’s card is on top, with a power you can use.' : 'The Guide’s card is on top, with a power they can use.'}</dd>
-            <dt>Companions</dt>
+            <dt>Still with the Ring</dt>
             <dd>{inside.length ? <><ul className="fellow-list">{inside.map((i) => <li key={i}>{who(i)} <b>{CHARACTERS[i]!.level}</b></li>)}</ul>The number is the Level: how much Hunt damage they take in place of Corruption, if {They.toLowerCase()} give them up.</> : 'All have left. Only the Ring-bearers and Gollum remain.'}</dd>
+            {away.length > 0 && <>
+              <dt>Left for good</dt>
+              <dd><ul className="fellow-list">{away.map((i) => <li key={i}>{who(i)}: <b>{g.chr[i]! >= 0 ? regionName(g.chr[i]!) : 'out of the game'}</b></li>)}</ul></dd>
+            </>}
           </dl>
         </Sheet>
       )}

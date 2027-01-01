@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Choice } from './actions';
-import { bot, match, randomPlayer, type Player } from './bot';
-import { FP, SH, other, type Side } from './board';
-import { pileOf } from './cardlist';
-import { newGame, shuffle, type Game } from './state';
-import { check } from './testkit';
+import { take, type Act } from './actions';
+import { chance } from './ask';
+import { bot, match, quick, randomPlayer, type Player } from './bot';
+import { FP, ISENGARD, ROHAN, SH, at, other, type Side } from './board';
+import { CARDS, pileOf } from './cardlist';
+import { armyAt, newGame, shuffle, type Game } from './state';
+import { bare, check, put, war } from './testkit';
 
 const FAST = { samples: 2, noise: 0 };
 
@@ -98,4 +100,33 @@ describe('the bots', () => {
     }
     expect(compared).toBeGreaterThan(5);
   }, 60000);
+  it('guess at a face-down Combat card from its deck alone, whatever is really in the other hand', () => {
+    const g = bare();
+    war(g, ROHAN, ISENGARD);
+    put(g, ROHAN, 'edoras', 3, 1, 1); put(g, ISENGARD, 'westemnet', 3, 1);
+    const c: Choice = { do: 'die', die: 'army', act: attack_(g) };
+    const answers = [[0, 1, 2], [20, 21, 22], [9, 11, 17]].map((others) => {
+      const h = structuredClone(g); h.dice[FP] = ['army'];
+      const played = 24 + CARDS[FP].slice(24).findIndex((x) => x.combat === 'Charge');
+      const rest = Array.from({ length: 48 }, (_, k) => k).filter((k) => k !== played);
+      // Same number of cards of each deck, but different ones.
+      const strategy = rest.filter((k) => k >= 24).slice(others[0]!, others[0]! + 2);
+      h.hands[FP] = [played, ...others, ...strategy];
+      h.piles[FP] = [rest.filter((k) => k < 24 && !others.includes(k)), rest.filter((k) => k >= 24 && !strategy.includes(k))];
+      h.hands[SH] = [0, 1, 20, 24, 30, 40]; h.piles[SH] = h.piles[SH].map((l) => l.filter((k) => !h.hands[SH].includes(k))) as Game['piles'][1];
+      const p = bot(SH, 9, FAST), rules = take(h, FP, c), out: unknown[] = [];
+      p.begin!(h, FP, c);
+      for (let s = rules.next(); !s.done && out.length < 1;) {
+        const q = s.value;
+        const a = q.type !== 'pick' ? chance(h, q) : q.why === 'combat_card' ? (q.side === FP ? played : p.decide(q, h)) : quick(q, h);
+        if (q.type === 'pick' && q.why === 'combat_card' && q.side === SH) { expect((q.about as { facing: number }).facing).toBe(1); out.push(a); }
+        p.heard!(q, a); s = rules.next(a);
+      }
+      return out;
+    });
+    expect(answers[0]).toHaveLength(1);
+    expect(answers[1]).toEqual(answers[0]); expect(answers[2]).toEqual(answers[0]);
+  });
 });
+/** The whole army of Edoras attacks Westemnet. */
+const attack_ = (g: Game): Act => ({ a: 'attack', from: at('edoras'), to: at('westemnet'), army: armyAt(g, FP, at('edoras')) });

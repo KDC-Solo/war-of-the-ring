@@ -169,6 +169,16 @@ export function combatFits(g: Game, b: Battle, side: Side, name: Combat, noNazgu
     default: return true;
   }
 }
+/** Why a Combat card does not fit a battle. */
+const COMPANION = 'A Companion must be in this battle.', LEADER = 'A Leader or Companion must be in this battle.', ELITE = 'You need an Elite in this battle.', TREES = 'The battle must be in Rohan, Fangorn or Orthanc.', WRAITH = 'Nazgûl must be in this battle.', RING = 'The Fellowship must be in this region.';
+const COMBAT_NEEDS: Partial<Record<Combat, string>> = {
+  'It is a Gift': RING, 'One for the Dark Lord': RING, 'Blade of Westernesse': 'Merry or Pippin must be in this battle.', 'Mighty Attack': COMPANION, 'Daring Defiance': COMPANION, 'Brave Stand': COMPANION,
+  'Servant of the Secret Fire': 'Gandalf must be in this battle.', 'Andúril': 'Strider or Aragorn must be in this battle.', 'Heroic Death': LEADER, 'Fateful Strike': LEADER, 'Sudden Strike': LEADER,
+  'Ents’ Rage': TREES, 'Huorn-dark': TREES, 'Nameless Wood': TREES, 'Advantageous Position': 'The battle must be inside a nation of the Free Peoples.', 'Scouts': 'You must be defending in the field, with somewhere to fall back to.',
+  'Charge': ELITE, 'Valour': ELITE, 'We Come to Kill': ELITE, 'Cruel as Death': 'You need two Nazgûl Leadership in this battle.', 'They are Terrible': WRAITH, 'Dread and Despair': WRAITH, 'Foul Stench': WRAITH, 'Black Breath': WRAITH, 'Words of Power': WRAITH,
+  'Durin’s Bane': 'The battle must be within two regions of Moria.', 'Devilry of Orthanc': 'Isengard units must be fighting in a siege.', 'Mûmakil': 'You need an Elite of the Southrons and Easterlings in this battle.',
+};
+export const combatProblem = (g: Game, b: Battle, side: Side, name: Combat): string | null => (combatFits(g, b, side, name, false) ? null : COMBAT_NEEDS[name] ?? 'It does not fit this battle.');
 const canWithdraw = (g: Game, b: Battle) => b.kind === 'field' && SET[b.to] === STRONGHOLD && g.ctrl[b.to] === other(b.attacker);
 
 /** Cards a side could play this round: from its hand, and the Balrog from the table. */

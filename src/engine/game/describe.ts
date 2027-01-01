@@ -4,7 +4,7 @@ import { NATIONS, NATION_NAME, REGION_IDS, type Nation } from '../regions';
 import type { Figures } from '../setup';
 import type { Act, Choice } from './actions';
 import { FEATURES, MINDS, features, pack, type Feature } from './bot';
-import { FP, HOME, N, NATS, RN, SH, VP, regionName, type Side } from './board';
+import { FP, HOME, N, NATS, RN, SAURON, SH, VP, regionName, type Side } from './board';
 import { CARDS } from './cardlist';
 import { GOLLUM } from './hunt';
 import { ARAGORN, CHARACTERS, CN, GANDALF, GANDALF_WHITE, GONE, IN_FELLOWSHIP, STRIDER, TILES, WAITING, stackUnits, victoryPoints, type Face, type Game, type Stack } from './state';
@@ -146,6 +146,11 @@ export function changes(a: Game, b: Game, me: Side = FP): Change[] {
     const at = (g: Game) => ({ free: standing(g, FP, r), shadow: standing(g, SH, r), people: [...peopleAt(g, FP, r), ...peopleAt(g, SH, r)] });
     if (differs) out.push({ c: 'region', region: r, ...at(b), was: at(a) });
   }
+  // Figures are limited: when the last ones come in, a card may bring fewer than it says.
+  for (let n = 0; n < N; n++) for (const [stock, board, one, many] of [['resR', 'reg', 'Regular', 'Regulars'], ['resE', 'eli', 'Elite', 'Elites'], ['resL', 'ldr', n === SAURON ? 'Nazgûl' : 'Leader', n === SAURON ? 'Nazgûl' : 'Leaders']] as const) {
+    const total = (g: Game) => g[board].subarray(n * RN, (n + 1) * RN).reduce((t, k) => t + k, 0), more = total(b) - total(a);
+    if (a[stock][n]! > 0 && b[stock][n] === 0 && more > 0) say('flag', `${nationName(n)}: ${more === 1 ? `that was the last ${one}` : `those were the last ${more} ${many}`} beside the board. None are left now, so a card may bring fewer than it says.`);
+  }
   for (let r = 0; r < RN; r++) {
     if (a.ctrl[r] !== b.ctrl[r]) {
       const own = HOME[r] === b.ctrl[r];
@@ -178,9 +183,9 @@ export function changes(a: Game, b: Game, me: Side = FP): Change[] {
     if (i === STRIDER && b.chr[ARAGORN]! >= 0) continue;
     if (i === GANDALF_WHITE && now >= 0 && was === WAITING) say('person', `Put the Gandalf the White marker under the Gandalf figure, in ${regionName(now)}. The Gandalf the White card takes the place of Gandalf the Grey’s.`, now);
     else if (i === ARAGORN && now >= 0 && was === WAITING) say('person', `Put the Aragorn marker under the Strider figure, in ${regionName(now)}. The Aragorn card takes the place of Strider’s.`, now);
-    else if (now === GONE && inside) say('person', `${who(i)} is out of the game: take the figure and the counter out of the Fellowship box, and the card out of the Guide box.${back}`);
+    else if (now === GONE && inside) say('person', `${who(i)} is out of the game: take the figure and the counter out of the Fellowship box, and the card out of the Guide box. ${back ? 'The counter and the card go back in the game box.' : 'All three go back in the game box.'}${back}`);
     else if (now === GONE && was >= 0) say('person', `${who(i)} is out of the game: take the figure off the map and put the card away.${back}`, was);
-    else if (inside && now >= 0) say('person', `${who(i)} leaves the Fellowship: move the figure to ${regionName(now)}, take the counter out of the Fellowship box, and lay the card on the table in front of ${me === FP ? 'you' : 'the Free Peoples’ side'}.`, now);
+    else if (inside && now >= 0) say('person', `${who(i)} leaves the Fellowship: move the figure to ${regionName(now)}. Put the counter back in the game box: it is no longer needed. Lay the card on the table in front of ${me === FP ? 'you: its abilities still count' : 'the Free Peoples’ side'}.`, now);
     // Only after an undo:
     else if (now === IN_FELLOWSHIP) say('person', `${who(i)} is back in the Fellowship: put the figure and the counter in the Fellowship box, and the card in the Guide box.`);
     else if (now === WAITING) say('person', i === GANDALF_WHITE || i === ARAGORN ? `Take the ${who(i)} marker away, and set the card aside again.` : `Take ${n}’s figure off the map, and set the card aside again.`);
@@ -222,7 +227,9 @@ export function items(news: readonly News[], me: Side = FP): Item[] {
     }
     case 'tile': out.push({ side: SH, text: `Hunt tile: ${tileText(x.tile)}` }); break;
     case 'companion': out.push({ side: SH, text: `The lot falls on ${who(x.who)}.` }); break;
-    case 'stolen': out.push({ side: SH, text: me === FP ? 'You lose a random Character card: shuffle yours and discard one.' : 'The Free Peoples lose a random Character card.' }); break;
+    case 'stolen': out.push({ side: SH, text: me !== FP ? 'The Free Peoples lose a random Character card.'
+      : x.card !== undefined ? `You lose a random Character card: discard ${CARDS[FP][x.card]!.name}.`
+        : x.rest ? 'You lose a random Character card: shuffle those you have not told the app about, and discard one.' : 'You lose a random Character card: shuffle yours and discard one.' }); break;
     case 'cards': for (const side of [FP, SH] as const) { const c = x.cards[side]; if (c >= 0) { const k = CARDS[side][c]!; out.push({ side, text: `${side === me ? 'You play' : `${They} play${s}`} ${k.combat} (${k.name})` }); } } break;
     case 'pick': {
       const { q, a } = x, say = (text: string) => out.push({ side: q.side, text });

@@ -10,11 +10,12 @@ import { cardProblem } from '../engine/game/cards';
 import { FACE_NAME, describeAct, describeChoice, idOf, nationName, stackText, who } from '../engine/game/describe';
 import { groupLevel, reach, separateReach } from '../engine/game/hunt';
 import { MOUTH, SARUMAN, WITCH_KING, armyAt, atWar, companions, nazgulAt, onTable, copyStack, isLed, stackUnits, type Face, type Game, type Stack } from '../engine/game/state';
-import { possibleCards, type Table } from '../engine/game/table';
+import type { Table } from '../engine/game/table';
 import { ArmyEditor } from './ArmyEditor';
 import type { Marks } from './BoardMap';
 import { sideName } from './boardView';
-import { CardPicker } from './CardPicker';
+import { CardPicker, type Barred } from './CardPicker';
+import { diceText } from './MyCards';
 import { DieFace } from './dice';
 import { Flight } from './Flight';
 import { Hint } from './Hint';
@@ -46,9 +47,9 @@ const KindIcon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" width="22" h
 const PLAIN = new Set<Kind>(['walk', 'hide', 'aragorn', 'skip']);
 const LISTED = new Set<Kind>(['draw', 'diplomacy', 'envoy', 'gandalf', 'dispel', 'voice']);
 
-export interface PanelProps { t: Table; beat: number; onAnswer: (a: unknown, card?: number | number[]) => void; onMarks: (m: Marks | null) => void }
+export interface PanelProps { t: Table; beat: number; onAnswer: (a: unknown, card?: number | number[]) => void; onMarks: (m: Marks | null) => void; hand: ReactNode }
 
-export function ActionPanel({ t, beat, onAnswer, onMarks, news, reminder }: PanelProps & { news: ReactNode; reminder: ReactNode }) {
+export function ActionPanel({ t, beat, onAnswer, onMarks, hand, news, reminder }: PanelProps & { news: ReactNode; reminder: ReactNode }) {
   const g = t.g, me = t.me, them = t.them, mine = sideName(me), dice = g.dice[me];
   const options = t.stop.type === 'pick' ? (t.stop.q.options as Choice[]) : [];
   const faces = [...new Set(dice)];
@@ -63,8 +64,15 @@ export function ActionPanel({ t, beat, onAnswer, onMarks, news, reminder }: Pane
   useLayoutEffect(() => { if (!kind || PLAIN.has(kind) || LISTED.has(kind) || kind === 'card') onMarks({ regions: [], key: `turn-${beat}`, focus: kind ? [] : undefined }); }, [kind, beat, onMarks]);
 
   const legal = options.filter((c): c is Choice & { do: 'die' } => c.do === 'die' && c.die === die).map((c) => c.act);
-  const cards = useMemo(() => (die ? possibleCards(g, t.shown, me).filter((card) => !cardProblem(g, me, card) && usedAs(g, me, die, { a: 'card', card })) : []), [die, beat]);
-  const kinds = KINDS.filter(({ k }) => (k === 'card' ? cards.length > 0 : k === 'dispel' && me === SH ? canPay(t) : k === 'minions' ? canMove(g, me, die) : legal.some((a) => a.a === k)));
+  const { cards, barred } = useMemo(() => {
+    const cards: number[] = [], barred: Barred[] = [];
+    for (const card of die ? t.possible() : []) {
+      const why = [cardProblem(g, me, card), usedAs(g, me, die!, { a: 'card', card }) ? null : `It needs an ${diceText(me, card)} die.`].filter(Boolean).join(' ');
+      if (why) barred.push({ card, why }); else cards.push(card);
+    }
+    return { cards, barred };
+  }, [die, beat]);
+  const kinds = KINDS.filter(({ k }) => (k === 'card' ? cards.length + barred.length > 0 : k === 'dispel' && me === SH ? canPay(t) : k === 'minions' ? canMove(g, me, die) : legal.some((a) => a.a === k)));
   const canPass = options.some((c) => c.do === 'pass'), rings = options.filter((c): c is Choice & { do: 'ring' } => c.do === 'ring' && c.die === die);
 
   const open = (k: Kind) => { setKind(k); setAct(PLAIN.has(k) ? legal.find((a) => a.a === k)! : null); };
@@ -78,7 +86,7 @@ export function ActionPanel({ t, beat, onAnswer, onMarks, news, reminder }: Pane
       : kind === 'minion' ? <Arrival key={`a${beat}`} g={g} onAct={setAct} onMarks={onMarks} />
       : kind === 'dispel' && me === SH ? <Price key={`p${beat}`} t={t} onAct={(a, cards) => { setAct(a); setPaid(cards); }} />
       : kind === 'recruit' ? <Recruiting key={beat} g={g} me={me} onAct={setAct} onMarks={onMarks} />
-        : kind === 'card' ? <CardPicker side={me} cards={cards} chosen={card ?? null} onPick={(c) => setAct({ a: 'card', card: c })} />
+        : kind === 'card' ? <CardPicker side={me} cards={cards} barred={barred} mine={t.known} chosen={card ?? null} onPick={(c) => setAct({ a: 'card', card: c })} />
           : kind && LISTED.has(kind) ? (
             <div className="choices">
               {legal.filter((a) => a.a === kind).map((a, i) => <button key={i} type="button" className="btn" aria-pressed={act === a} onClick={() => setAct(a)}>{listLabel(a)}</button>)}
@@ -110,10 +118,10 @@ export function ActionPanel({ t, beat, onAnswer, onMarks, news, reminder }: Pane
         {editor}
         {told && (PLAIN.has(kind!) || kind === 'card') && kind !== 'skip' && <div className="told">{told.lines.map((l) => <p key={l}>{l}</p>)}</div>}
         {wrong && <p className="warn" role="status">{wrong}</p>}
-        {!kind && !ring && <Hint t={t} beat={beat} onUse={onAnswer} onMarks={onMarks} say={(h) => {
+        {!kind && !ring && <div className="aid"><Hint t={t} beat={beat} onUse={onAnswer} onMarks={onMarks} say={(h) => {
           const c = h.answer as Choice, d = describeChoice(me, c);
           return <>{c.do === 'die' && <DieFace face={c.die} side={mine} size={30} />}<span><b>{d.title}</b>{d.lines.map((l) => <small key={l}>{l}</small>)}</span></>;
-        }} />}
+        }} />{hand}</div>}
         {!kind && reminder}
       </div>
       <footer className="panel-foot">
@@ -266,7 +274,7 @@ const canMove = (g: Game, me: Side, die: Face | null): boolean => me === SH && d
   && (g.chr[WITCH_KING]! >= 0 || g.chr[MOUTH]! >= 0 || Array.from({ length: RN }, (_, r) => r).some((r) => nazgulAt(g, r) > 0));
 /** Two cards of the Free Peoples can be removed for one of your Army cards and one Character card. */
 const removable = (t: Table): number[] => [POWER_TOO_GREAT, TOM_BOMBADIL].filter((c) => onTable(t.g, FP, c));
-const ofType = (t: Table, type: 'army' | 'character'): number[] => possibleCards(t.g, t.shown, SH).filter((c) => CARDS[SH][c]!.type === type);
+const ofType = (t: Table, type: 'army' | 'character'): number[] => t.possible().filter((c) => CARDS[SH][c]!.type === type);
 const canPay = (t: Table): boolean => removable(t).length > 0 && ofType(t, 'army').length > 0 && ofType(t, 'character').length > 0;
 function Price({ t, onAct }: { t: Table; onAct: (a: Act | null, cards: number[]) => void }) {
   const list = removable(t), [card, setCard] = useState<number | null>(list.length === 1 ? list[0]! : null), [army, setArmy] = useState<number | null>(null), [person, setPerson] = useState<number | null>(null);
@@ -275,9 +283,9 @@ function Price({ t, onAct }: { t: Table; onAct: (a: Act | null, cards: number[])
     <div className="steps">
       <div className="chips">{list.map((c) => <button key={c} type="button" className="chip" aria-pressed={card === c} onClick={() => setCard(c)}>{CARDS[FP][c]!.name}</button>)}</div>
       <p className="say">{army === null ? 'Which Army card do you discard?' : <>Discard <b>{CARDS[SH][army]!.name}</b><button type="button" className="link" onClick={() => setArmy(null)}>Change</button></>}</p>
-      {army === null && <CardPicker key="army" side={SH} cards={ofType(t, 'army')} chosen={null} onPick={setArmy} />}
+      {army === null && <CardPicker key="army" side={SH} cards={ofType(t, 'army')} mine={t.known} chosen={null} onPick={setArmy} />}
       {army !== null && <p className="say">{person === null ? 'And which Character card?' : <>and <b>{CARDS[SH][person]!.name}</b><button type="button" className="link" onClick={() => setPerson(null)}>Change</button></>}</p>}
-      {army !== null && person === null && <CardPicker key="person" side={SH} cards={ofType(t, 'character')} chosen={null} onPick={setPerson} />}
+      {army !== null && person === null && <CardPicker key="person" side={SH} cards={ofType(t, 'character')} mine={t.known} chosen={null} onPick={setPerson} />}
     </div>
   );
 }

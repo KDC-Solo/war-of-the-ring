@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { choiceProblem, type Choice } from './actions';
 import { quick } from './bot';
-import { FP } from './board';
-import { pileOf } from './cardlist';
+import { FP, SH } from './board';
+import { CARDS, pileOf } from './cardlist';
 import { cardProblem } from './cards';
 import { changes } from './describe';
-import { random, type Game } from './state';
+import { newGame, random, type Game } from './state';
 import { Table, openSave, possibleCards, trimmed, type Save } from './table';
 import { check } from './testkit';
 
@@ -260,4 +260,118 @@ describe('a person playing the Shadow', () => {
     expect(t.shown.has(real)).toBe(true);
     expect(possibleCards(t.g, t.shown, SH)).not.toContain(real);
   });
+});
+
+describe('the person’s own cards', () => {
+  const pass = (t: Table): void => {
+    const s = t.stop;
+    if (s.type === 'rival') return t.answer(null);
+    if (s.type === 'dice') return t.rollForMe();
+    if (s.type !== 'pick') return;
+    if (s.q.why === 'action') return t.answer((s.q.options as Choice[]).find((c) => c.do === 'die' && c.act.a === 'skip') ?? s.q.options[0]);
+    t.answer(s.q.why === 'combat_card' || s.q.why === 'next_card' ? -1 : quick(s.q, t.g));
+  };
+  const until = (t: Table, stop: () => boolean) => { for (let i = 0; i < 200 && !stop(); i++) pass(t); };
+  const mine = (t: Table) => t.stop.type === 'pick' && t.stop.q.why === 'action';
+  const ELROND = CARDS[FP].findIndex((c) => c.name === 'Wisdom of Elrond'), CLOAKS = CARDS[FP].findIndex((c) => c.name === 'Elven Cloaks'), ARROW = CARDS[FP].findIndex((c) => c.name === 'The Red Arrow');
+
+  it('are asked about once, and remembered after a reload, an undo and a new turn', () => {
+    const t = new Table({ v: 1, seed: 8, turns: [], me: FP }, FAST);
+    expect(t.unknown).toEqual([1, 1]); expect(t.unasked).toEqual([1, 1]);
+    t.tell([CLOAKS]);
+    expect(t.unasked).toEqual([0, 1]);
+    t.skipCards();
+    expect(t.unasked).toEqual([0, 0]);
+    expect(new Table(json(t), FAST).known).toEqual([CLOAKS]);
+    until(t, () => mine(t));
+    t.tell([CLOAKS, ELROND]);
+    expect(t.g.hands[FP].slice().sort()).toEqual([CLOAKS, ELROND].sort());
+    expect(new Table(json(t), FAST).known).toEqual([CLOAKS, ELROND]);
+    pass(t);
+    t.undo();
+    expect(t.known.slice().sort()).toEqual([CLOAKS, ELROND].sort());
+    const turnNow = t.g.turn;
+    until(t, () => t.g.turn > turnNow);
+    expect(t.known.slice().sort()).toEqual([CLOAKS, ELROND].sort());
+    // Two new cards, so it asks again.
+    expect(t.unasked).toEqual([1, 1]);
+    const again = new Table(json(t), FAST);
+    expect(again.known).toEqual(t.known); expect(again.unasked).toEqual([1, 1]);
+    expect(() => t.tell([0, 1, 2])).toThrow();
+  });
+  it('are forgotten once played, and come back with an undo', () => {
+    const t = new Table({ v: 1, seed: 8, turns: [], me: FP }, FAST);
+    until(t, () => mine(t));
+    t.tell([CLOAKS, ELROND]);
+    t.g.dice[FP] = ['event', 'event'];
+    t.answer({ do: 'die', die: 'event', act: { a: 'card', card: CLOAKS } }, CLOAKS);
+    expect(t.known).toEqual([ELROND]);
+    expect(t.possible()).not.toContain(CLOAKS);
+    t.undo();
+    expect(t.known.slice().sort()).toEqual([CLOAKS, ELROND].sort());
+    expect(t.possible().slice().sort()).toEqual([CLOAKS, ELROND].sort());
+  });
+  it('can be put right: another card takes the place of one told wrongly', () => {
+    const t = new Table({ v: 1, seed: 8, turns: [], me: FP }, FAST);
+    until(t, () => mine(t));
+    t.tell([CLOAKS, ELROND]);
+    t.tell([CLOAKS, ARROW]);
+    expect(t.known).toEqual([CLOAKS, ARROW]);
+    t.tell([CLOAKS]);
+    expect(t.unknown).toEqual([0, 1]);
+    expect(t.possible().filter((c) => pileOf(c) === 0)).toEqual([CLOAKS]);
+    expect(t.possible().filter((c) => pileOf(c) === 1)).toHaveLength(24);
+  });
+  it('are used for suggestions only when told', () => {
+    const t = new Table({ v: 1, seed: 8, turns: [], me: FP }, FAST);
+    let played = 0;
+    for (let i = 0; i < 150 && played < 2 && t.stop.type !== 'over'; i++) {
+      if (!mine(t)) { pass(t); continue; }
+      t.tell([]);
+      expect(t.hint()!.card).toBeUndefined();
+      t.tell(t.g.hands[FP]);
+      const h = t.hint()!, held = t.known.length;
+      if (h.card !== undefined) { played++; expect(t.known).toContain(h.card); }
+      t.answer(h.answer, h.card);
+      if (h.card !== undefined) { expect(t.known).not.toContain(h.card); expect(t.known.length).toBeGreaterThanOrEqual(held - 1); }
+    }
+    expect(played).toBe(2);
+  });
+  it('stay hidden from the app’s own player: it plays the same whether you tell or not', () => {
+    for (const seed of [3, 4, 5]) {
+      const play = (tell: boolean) => {
+        const t = new Table({ v: 1, seed, turns: [], me: FP }, { samples: 2, noise: 0 }), acts: string[] = [];
+        for (let i = 0; i < 90 && t.stop.type !== 'over' && t.g.turn < 3; i++) {
+          if (tell && t.unknown[0] + t.unknown[1] > 0) {
+            const all = t.possible(), list = [...t.known];
+            for (const p of [0, 1] as const) list.push(...all.filter((c) => pileOf(c) === p && !list.includes(c)).slice(-t.unknown[p] || 99));
+            t.tell(list);
+          }
+          if (t.stop.type === 'rival') acts.push(JSON.stringify(t.stop.act));
+          pass(t);
+        }
+        return acts;
+      };
+      const quiet = play(false);
+      expect(quiet.length).toBeGreaterThan(5);
+      expect(play(true)).toEqual(quiet);
+    }
+  }, 60000);
+  it('always have a reason when they cannot be played', () => {
+    let seen = 0;
+    const luck = newGame(77);
+    for (const [me, seed] of [[FP, 31], [SH, 32]] as const) {
+      const t = new Table({ v: 1, seed, turns: [], me }, FAST);
+      for (let i = 0; i < 400 && t.stop.type !== 'over'; i++) {
+        for (const side of [FP, SH] as const) for (let c = 0; c < 48; c++) {
+          const why = cardProblem(t.g, side, c);
+          if (why === null) continue;
+          seen++;
+          expect(why, CARDS[side][c]!.name).toMatch(/^[A-Z].*\.$/);
+        }
+        if (me === FP) person(t, luck); else pass(t);
+      }
+    }
+    expect(seen).toBeGreaterThan(1000);
+  }, 60000);
 });

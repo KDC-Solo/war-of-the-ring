@@ -159,7 +159,7 @@ test('the nations are always in view, and a tap shows the Political Track', asyn
 test('the Fellowship is always in view, and a tap tells more', async ({ page }) => {
   const row = page.getByTestId('fellowship');
   await play(page, async () => (await id(page)) === 'your-turn');
-  await expect(row).toContainText(/Fellowship, hidden.*Rivendell \+0.*Gandalf.*\d+% found/s);
+  await expect(row).toContainText(/Fellowship, hidden.*Rivendell \+0.*Gandalf.*7 of 7.*\d+% found/s);
   await row.click();
   const sheet = page.getByRole('dialog', { name: 'The Fellowship' });
   await expect(sheet.getByRole('img', { name: 'Fellowship Track: Progress counter on 0, Hidden side up. Corruption counter on 0' })).toBeVisible();
@@ -170,10 +170,15 @@ test('the Fellowship is always in view, and a tap tells more', async ({ page }) 
 });
 
 test('after an undo it says which places to put back', async ({ page }) => {
-  await play(page, async () => (await id(page)) === 'rival-move' && (await page.locator('.todo-region').count()) > 0);
-  await expect(page.locator('.todo-region').first()).toContainText(/Before.*Now/s);
-  const place = await page.locator('.todo-region b').first().innerText();
-  await page.locator('.panel-foot .primary').click();
+  let place = '';
+  // The Shadow may move twice in a row. Wait for a move that is followed by something of yours.
+  for (let i = 0; i < 20; i++) {
+    await play(page, async () => (await id(page)) === 'rival-move' && (await page.locator('.todo-region').count()) > 0);
+    await expect(page.locator('.todo-region').first()).toContainText(/Before.*Now/s);
+    place = await page.locator('.todo-region b').first().innerText();
+    await page.locator('.panel-foot .primary').click();
+    if ((await id(page)) === 'your-turn') break;
+  }
   await open(page, 'Undo');
   await expect(page.getByText('Your board already matches.')).toBeVisible();
   await open(page, 'Undo');

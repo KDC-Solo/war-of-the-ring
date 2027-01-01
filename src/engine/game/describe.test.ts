@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FP, ORTHANC, SH, at } from './board';
+import { FP, ORTHANC, RN, SH, at } from './board';
 import { changes } from './describe';
 import { GOLLUM } from './hunt';
 import { ARAGORN, GANDALF, GANDALF_WHITE, GONE, LEGOLAS, SARUMAN, STRIDER, newGame, type Game } from './state';
@@ -14,12 +14,12 @@ describe('What to change on the board', () => {
   it('names the figure, the counter and the cards when the Guide is lost', () => {
     const l = told((g) => { g.chr[GANDALF] = GONE; g.guide = STRIDER; });
     expect(l).toEqual([
-      'Gandalf the Grey is out of the game: take the figure and the counter out of the Fellowship box, and the card out of the Guide box. Keep the figure near: Gandalf the White may still come.',
+      'Gandalf the Grey is out of the game: take the figure and the counter out of the Fellowship box, and the card out of the Guide box. The counter and the card go back in the game box. Keep the figure near: Gandalf the White may still come.',
       'Strider is now the Guide: put Strider’s card on top in the Guide box.',
     ]);
   });
   it('says where a Companion who leaves goes', () => {
-    expect(told((g) => { g.chr[LEGOLAS] = at('dale'); }).join()).toMatch(/Legolas leaves.*figure to Dale.*counter.*in front of you/);
+    expect(told((g) => { g.chr[LEGOLAS] = at('dale'); }).join()).toMatch(/Legolas leaves.*figure to Dale.*counter back in the game box.*in front of you/);
     expect(told((g) => { g.chr[LEGOLAS] = at('dale'); }, undefined, SH).join()).not.toContain('you');
   });
   it('puts a marker under the same figure for Aragorn and Gandalf the White, and never calls them lost', () => {
@@ -50,6 +50,11 @@ describe('What to change on the board', () => {
   it('says where a used Elven Ring goes', () => {
     expect(told((g) => { g.rings[0] = 2; g.rings[1] = 1; }).join()).toMatch(/give it to the Shadow. You have 2 Elven Rings left/);
     expect(told((g) => { g.rings[1] = 0; }, (g) => { g.rings[0] = 2; g.rings[1] = 1; }).join()).toContain('the Shadow used is out of the game');
+  });
+  it('says when the last figures of a nation have come in', () => {
+    const i = 6 * RN + at('mount_gundabad');
+    expect(told((g) => { g.reg[i]! += g.resR[6]!; g.resR[6] = 0; }).join()).toMatch(/Sauron: those were the last \d+ Regulars beside the board\. None are left now/);
+    expect(told((g) => { g.reg[i]! += 1; g.resR[6]!--; }).join()).not.toContain('the last');
   });
   it('points at the counter on the Political Track', () => {
     expect(told((g) => { g.pol[6] = 3; }).join()).toContain('move the Sauron counter down to At War');

@@ -177,3 +177,56 @@ test('going back from the long list of cards starts on a fresh, unscrolled panel
   await expect(body(page).locator('> *').first()).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Play an Event card' })).toBeVisible();
 });
+
+test('asks which cards you drew, remembers them, and says why one cannot be played', async ({ page }) => {
+  await go(page);
+  const ask = page.getByTestId('ask-cards');
+  await expect(ask).toContainText('Which 2 cards do you hold?');
+  await ask.getByRole('button', { name: 'Choose the cards' }).click();
+  await page.getByRole('searchbox').fill('dunharrow');
+  await page.getByRole('button', { name: /Dead Men of Dunharrow/ }).click();
+  // Straight on to the other deck.
+  await expect(page.getByRole('dialog', { name: 'Which Strategy card?' })).toBeVisible();
+  await page.getByRole('searchbox').fill('elrond');
+  await page.getByRole('button', { name: /Wisdom of Elrond/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'My cards' });
+  await expect(sheet.getByText('Not now. Strider or Aragorn must be in Rohan.')).toBeVisible();
+  await expect(sheet.getByText('Ready to play on your turn.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(ask).toHaveCount(0);
+  await page.reload();
+  await toMyTurn(page);
+  await page.getByRole('button', { name: 'My cards (2)' }).click();
+  await expect(sheet.getByText('You can play it now with')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await useDie(page, 'Event');
+  await page.getByRole('button', { name: 'Play an Event card' }).click();
+  await expect(page.locator('.no-go li')).toHaveText(/Dead Men of Dunharrow.*Strider or Aragorn must be in Rohan/);
+  await expect(page.locator('.cards button')).toHaveCount(1);
+  await page.getByRole('button', { name: /Wisdom of Elrond/ }).click();
+  await page.getByRole('button', { name: 'Play this card' }).click();
+  await expect(body(page).locator('h1')).not.toHaveText('Play an Event card');
+  // A card told wrongly can be taken back.
+  await page.getByRole('button', { name: /^My cards/ }).click();
+  await sheet.getByRole('button', { name: 'Remove Dead Men of Dunharrow' }).click();
+  await expect(sheet.locator('.my-cards li')).toHaveCount(0);
+});
+
+test('the question about cards can be skipped, or switched off', async ({ page }) => {
+  await go(page);
+  const ask = page.getByTestId('ask-cards');
+  const flip = async () => {
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('switch', { name: /Ask which cards I draw/ }).click();
+    await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Close' }).click();
+  };
+  await expect(ask).toBeVisible();
+  await flip();
+  await expect(ask).toHaveCount(0);
+  await flip();
+  await ask.getByRole('button', { name: 'Skip' }).click();
+  await expect(ask).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'My cards (2)' })).toBeVisible();
+  await expect(ask).toHaveCount(0);
+});

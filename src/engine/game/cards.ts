@@ -699,10 +699,71 @@ const effect = (side: Side, c: number): Effect => {
   return e;
 };
 
+/** What a card waits for, by name: each part that is not there yet is told. Our own words. */
+/** For a card with a single need: it is not met, or nobody would ask. */
+const never = () => false;
+type Need = readonly [met: (g: Game) => boolean, text: string];
+const WHITE: Need = [(g) => g.chr[GANDALF_WHITE]! >= 0, 'Gandalf the White must be in play.'];
+const TREES: readonly Need[] = [WHITE, [(g) => companionAt(g, FANGORN), 'A Companion must be in Fangorn.']];
+const WILD: readonly Need[] = [[inTheWild, 'The Fellowship must not be in a settlement of the Free Peoples.']];
+const TRACKED: readonly Need[] = [[(g) => g.mordor < 0, 'The Fellowship must not be in Mordor yet.'], [(g) => g.mordor >= 0 || g.progress >= 1, 'The Fellowship must have moved at least one step since it was last seen.']];
+const SEEN: readonly Need[] = [[(g) => !g.hidden, 'The Fellowship must be Revealed.']];
+const SARUMAN_IN: Need = [(g) => g.chr[SARUMAN]! >= 0, 'Saruman must be in play.'];
+const WITCH_KING_IN: Need = [(g) => g.chr[WITCH_KING]! >= 0, 'The Witch-king must be in play.'];
+const ALL_AT_WAR: readonly Need[] = [[allAtWar, 'All three Shadow nations must be At War.']];
+const ISENGARD_WAR: Need = [(g) => atWar(g, ISENGARD), 'Isengard must be At War.'];
+const SAURON_WAR: Need = [(g) => atWar(g, SAURON), 'Sauron must be At War.'];
+const SOUTH_WAR: Need = [(g) => atWar(g, SOUTHRONS), 'The Southrons and Easterlings must be At War.'];
+const ANY_SHADOW_ARMY: Need = [(g) => ALL.some((r) => unitsAt(g, SH, r) > 0), 'You need an army on the board.'];
+const NEEDS: readonly [Record<string, readonly Need[]>, Record<string, readonly Need[]>] = [
+  {
+    'Axe and Bow': [[never, 'Gimli or Legolas must be in the Fellowship.']],
+    'Horn of Gondor': [[never, 'Boromir must be in the Fellowship.']],
+    'Wizard’s Staff': [[never, 'Gandalf the Grey must be in the Fellowship.']],
+    'I Will Go Alone': [[never, 'A Companion must still be in the Fellowship.']],
+    'Challenge of the King': [[never, 'Strider or Aragorn must be with an army in Gondor or Rohan.']],
+    'The Eagles are Coming!': [[never, 'An army with a Companion must be in or next to the region of a Shadow army with Nazgûl.']],
+    'The Ents Awake: Treebeard': TREES, 'The Ents Awake: Huorns': TREES, 'The Ents Awake: Entmoot': TREES,
+    'Dead Men of Dunharrow': [[never, 'Strider or Aragorn must be in Rohan.']],
+    'House of the Stewards': [[never, 'Boromir must be in Gondor, out of the Fellowship.']],
+    'The Grey Company': [[never, 'Strider or Aragorn must be with an army.']],
+    'The Last Battle': [[never, 'Aragorn must be with an army outside the nations of the Free Peoples.']],
+    'The Spirit of Mordor': [[never, 'A Shadow army must hold units of two nations.']],
+    'Faramir’s Rangers': [[never, 'A Shadow army must be in Osgiliath or Ithilien, or an army of yours in Osgiliath.']],
+    'The Red Arrow': [[never, 'Gondor must be Active.']],
+    'Help Unlooked For': [[never, 'A Stronghold of yours must be besieged, with an army of yours next to it that can attack.']],
+    'Paths of the Woses': [[(g) => atWar(g, ROHAN), 'Rohan must be At War.'], [(g) => ALL.some((r) => NAT[r] === ROHAN && unitsAt(g, FP, r) > 0), 'You need an army in Rohan.'], [(g) => woses(g).length > 0, 'The way to Minas Tirith must be open.']],
+    'Through a Day and a Night': [[never, 'A Companion must be with one of your armies.']],
+    'Cirdan’s Ships': [[(g) => atWar(g, ELVES), 'The Elves must be At War.'], [(g) => COAST.some((x) => unitsAt(g, FP, x) > 0), 'You need an army on the coast.']],
+  },
+  {
+    'Orc Patrol': WILD, 'Isildur’s Bane': WILD, 'Foul Thing from the Deep': WILD, 'Candles of Corpses': WILD,
+    'Nazgûl Search': TRACKED, 'Cruel Weather': TRACKED, 'The Nazgûl Strike!': TRACKED,
+    'Morgul Wound': SEEN, 'Lure of the Ring': SEEN, 'The Breaking of the Fellowship': SEEN,
+    'Dreadful Spells': [[never, 'An army with Nazgûl or the Witch-king must be in or next to the region of a Free Peoples army.']],
+    'Grond, Hammer of the Underworld': [WITCH_KING_IN, [(g) => siegeAttacks(g, 'witchKing').some((x) => g.ctrl[x.from] === FP), 'The Witch-king must be with an army besieging a Stronghold.']],
+    'The Palantír of Orthanc': [SARUMAN_IN], 'Wormtongue': [SARUMAN_IN],
+    'The Black Captain Commands': [WITCH_KING_IN],
+    'Return to Valinor': [[never, 'You must hold a Stronghold of the Elves.']],
+    'The Fighting Uruk-hai': [SARUMAN_IN, [(g) => siegeAttacks(g, 'isengard').some((x) => g.ctrl[x.from] === FP), 'Isengard units must be besieging a Stronghold, ready to attack.']],
+    'Denethor’s Folly': [[never, 'Minas Tirith must be under siege.']],
+    'The Day Without Dawn': ALL_AT_WAR, 'The Shadow is Moving': ALL_AT_WAR, 'Musterings of Long-planned War': ALL_AT_WAR,
+    'Stormcrow': [[never, 'The Fellowship or a Companion must be in a Free Peoples nation that is not At War.']],
+    'Corsairs of Umbar': [SOUTH_WAR, [(g) => fleets(g).length > 0, 'You need an army in Umbar that is free to sail.']],
+    'Rage of the Dunlendings': [ISENGARD_WAR, [(g) => dunlandNeighbours(g).length > 0, 'You need a free region next to Dunland.']],
+    'Return of the Witch-king': [WITCH_KING_IN],
+    'Half-orcs and Goblin-men': [ISENGARD_WAR, ANY_SHADOW_ARMY], 'Olog-hai': [SAURON_WAR, ANY_SHADOW_ARMY],
+    'Hill-trolls': [SAURON_WAR, [(g) => ALL.some((r) => g.reg[SAURON * RN + r]! > 0), 'You need a Regular of Sauron on the board.']],
+    'A New Power is Rising': [SARUMAN_IN],
+    'The King is Revealed': [[never, 'Aragorn must be in play.']],
+    'Horde From the East': [SOUTH_WAR], 'Pits of Mordor': [SAURON_WAR],
+  },
+];
+
 /** Why a card cannot be played as an event now, or null. */
 export function cardProblem(g: Game, side: Side, c: number): string | null {
   const when = effect(side, c).when;
-  return when && !when(g) ? 'The card’s condition is not met.' : null;
+  return when && !when(g) ? (NEEDS[side][CARDS[side][c]!.name] ?? []).filter(([ok]) => !ok(g)).map(([, text]) => text).join(' ') : null;
 }
 
 /** Play a card from the hand as an event. */
