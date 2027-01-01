@@ -24,7 +24,7 @@ export function HistorySheet({ me, history, onClose, onShow }: { me: Side; histo
   useEffect(() => { if (open === null) list.current?.closest('.sheet-in')?.scrollTo({ top: at.current }); else list.current?.closest('.sheet-in')?.scrollTo({ top: 0 }); }, [open]);
 
   return (
-    <Sheet title="History" onClose={onClose}>
+    <Sheet title="History" page={String(open)} onClose={onClose}>
       <div ref={list} className="history" data-testid="history">
         {story ? (
           <article className="story" data-testid="story">

@@ -158,3 +158,18 @@ test('cards let you choose exactly who goes: three Companions together, then par
   await expect(page.locator('[data-piece=north_downs] .person')).toHaveCount(2);
   await expect(page.locator('[data-piece=bree] .person')).toHaveCount(1);
 });
+
+test('going back from the long list of cards starts on a fresh, unscrolled panel', async ({ page }) => {
+  await go(page);
+  await toMyTurn(page);
+  await useDie(page, 'Event');
+  await page.getByRole('button', { name: 'Play an Event card' }).click();
+  const cards = (await body(page).elementHandle())!;
+  expect(await cards.evaluate((b) => { b.scrollTo(0, 9999); return b.scrollTop; })).toBeGreaterThan(100);
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  // Safari may keep an old scroll position, so the scrolled box itself has to be gone.
+  expect(await cards.evaluate((b) => b.isConnected)).toBe(false);
+  expect(await body(page).evaluate((b) => b.scrollTop)).toBe(0);
+  await expect(body(page).locator('> *').first()).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Play an Event card' })).toBeVisible();
+});

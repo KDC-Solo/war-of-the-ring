@@ -90,7 +90,7 @@ export function SetupFlow({ game, onMarks, onLearn }: { onLearn: (page: string) 
 
   return (
     <>
-      <div className="panel-body" ref={top} data-testid="setup">
+      <div key={`${step} ${nation}`} className="panel-body" ref={top} data-testid="setup">
         <p className="kicker">Setup, step {step + 1} of {STEPS.length}{nation && `: ${STEPS[step]}`}</p>
         <h1>{nation ? NATION_NAME[nation] : STEPS[step]}</h1>
         <nav className="dots" aria-label="Setup steps">

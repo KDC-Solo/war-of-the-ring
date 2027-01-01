@@ -88,7 +88,8 @@ export function ActionPanel({ t, beat, onAnswer, onMarks, news, reminder }: Pane
 
   return (
     <>
-      <div className="panel-body" data-testid="your-turn">
+      {/* A new box for each step: when a long list gives way to a short one, Safari may stay scrolled past its end and show nothing. */}
+      <div key={`${beat} ${kind} ${ring}`} className="panel-body" data-testid="your-turn">
         {!kind && news}
         <p className="kicker">Your turn{g.dice[them].length > 0 && `. ${them === SH ? 'The Shadow has' : 'The Free Peoples have'} ${g.dice[them].length} ${g.dice[them].length === 1 ? 'die' : 'dice'} left`}</p>
         <h1>{kind ? label(KINDS.find((x) => x.k === kind)!, me) : die ? `Use your ${FACE_NAME[die]} die` : 'Which die do you use?'}</h1>

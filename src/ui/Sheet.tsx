@@ -3,7 +3,8 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Icon } from './icons';
 
-export function Sheet({ title, className = '', onClose, children }: { title: string; className?: string; onClose: () => void; children: ReactNode }) {
+/** `page`: give it a new value when the content changes, so that the new page starts unscrolled. */
+export function Sheet({ title, className = '', page, onClose, children }: { title: string; className?: string; page?: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
@@ -18,7 +19,7 @@ export function Sheet({ title, className = '', onClose, children }: { title: str
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
-      <div className="sheet-in">
+      <div key={page} className="sheet-in">
         <header><h2>{title}</h2><button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button></header>
         {children}
       </div>

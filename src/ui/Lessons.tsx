@@ -43,7 +43,7 @@ export function LessonSheet({ me, at, learning, onGo, onClose }: { me: Side; at:
   const main = all.filter((p) => p.id !== 'quick' && p.id !== 'miss'), todo = main.find((p) => !learning.seen.includes(p.id)), begun = main.some((p) => learning.seen.includes(p.id));
   return (
     <Sheet title={lesson ? lesson.title : 'Learn the game'} className="lesson" onClose={onClose}>
-      <div className="lesson-body" ref={body} data-testid="lesson">
+      <div key={at} className="lesson-body" ref={body} data-testid="lesson">
         {page ? (
           <>
             <div className="lesson-bar"><button type="button" className="link" onClick={() => onGo('')}>All lessons</button><span className="lesson-dots" role="img" aria-label={`Page ${k + 1} of ${lesson!.pages.length}`}>{lesson!.pages.map((p, n) => <i key={p.id} className={n === k ? 'now' : n < k ? 'before' : ''} />)}</span></div>
