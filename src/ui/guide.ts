@@ -19,7 +19,7 @@ const FREE: Chapter[] = [
     { text: 'Army (banner): move two armies, or attack with one.', page: 20 },
     { text: 'Muster (helmet): bring in figures of a nation At War, or move a nation one step towards war.', page: 20 },
     { text: 'Event (palantír): draw a card, or play any card. Other dice can play cards of their own kind.', page: 21 },
-    { text: 'Will of the West (star): use it as any other die. It also brings Gandalf the White or crowns Aragorn.', page: 21 },
+    { text: 'Will of the West (rune with three branches): use it as any other die. It also brings Gandalf the White or crowns Aragorn.', page: 21 },
     { text: 'Once a turn you may use an Elven Ring to change a die. The Shadow gets that Ring afterwards.', page: 21 },
   ] },
   { id: 'fellowship', title: 'The Fellowship', icon: 'M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14ZM12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z', points: [
