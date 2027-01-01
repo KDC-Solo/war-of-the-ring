@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { FP, ORTHANC, SH, at } from './board';
+import { changes } from './describe';
+import { GOLLUM } from './hunt';
+import { ARAGORN, GANDALF, GANDALF_WHITE, GONE, LEGOLAS, SARUMAN, STRIDER, newGame, type Game } from './state';
+
+/** What the board list says after this change. */
+const told = (change: (g: Game) => void, before: (g: Game) => void = () => {}, me: 0 | 1 = FP): string[] => {
+  const a = newGame(1), b = newGame(1);
+  before(a); before(b); change(b);
+  return changes(a, b, me).flatMap((x) => (x.c === 'say' ? [x.text] : []));
+};
+describe('What to change on the board', () => {
+  it('names the figure, the counter and the cards when the Guide is lost', () => {
+    const l = told((g) => { g.chr[GANDALF] = GONE; g.guide = STRIDER; });
+    expect(l).toEqual([
+      'Gandalf the Grey is out of the game: take the figure and the counter out of the Fellowship box, and the card out of the Guide box. Keep the figure near: Gandalf the White may still come.',
+      'Strider is now the Guide: put Strider’s card on top in the Guide box.',
+    ]);
+  });
+  it('says where a Companion who leaves goes', () => {
+    expect(told((g) => { g.chr[LEGOLAS] = at('dale'); }).join()).toMatch(/Legolas leaves.*figure to Dale.*counter.*in front of you/);
+    expect(told((g) => { g.chr[LEGOLAS] = at('dale'); }, undefined, SH).join()).not.toContain('you');
+  });
+  it('puts a marker under the same figure for Aragorn and Gandalf the White, and never calls them lost', () => {
+    const king = told((g) => { g.chr[STRIDER] = GONE; g.chr[ARAGORN] = at('minas_tirith'); }, (g) => { g.chr[STRIDER] = at('minas_tirith'); });
+    expect(king.join()).toContain('Aragorn marker under the Strider figure, in Minas Tirith'); expect(king.join()).not.toContain('out of the game');
+    const white = told((g) => { g.chr[GANDALF_WHITE] = at('fangorn'); }, (g) => { g.chr[GANDALF] = GONE; });
+    expect(white.join()).toContain('Gandalf the White marker under the Gandalf figure, in Fangorn');
+  });
+  it('brings in Gollum and the Minions by figure and card', () => {
+    expect(told((g) => { g.guide = GOLLUM; }).join()).toContain('Gollum card in the Guide box');
+    expect(told((g) => { g.chr[SARUMAN] = ORTHANC; }).join()).toContain('Put Saruman’s figure in Orthanc');
+  });
+  it('points at the counter on the Political Track', () => {
+    expect(told((g) => { g.pol[6] = 3; }).join()).toContain('move the Sauron counter down to At War');
+  });
+});

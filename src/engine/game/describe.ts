@@ -7,7 +7,7 @@ import { FEATURES, MINDS, features, pack, type Feature } from './bot';
 import { FP, HOME, N, NATS, RN, SH, VP, regionName, type Side } from './board';
 import { CARDS } from './cardlist';
 import { GOLLUM } from './hunt';
-import { CHARACTERS, CN, GONE, IN_FELLOWSHIP, TILES, stackUnits, victoryPoints, type Face, type Game, type Stack } from './state';
+import { ARAGORN, CHARACTERS, CN, GANDALF, GANDALF_WHITE, GONE, IN_FELLOWSHIP, STRIDER, TILES, WAITING, stackUnits, victoryPoints, type Face, type Game, type Stack } from './state';
 import type { News } from './table';
 
 
@@ -166,10 +166,19 @@ export function changes(a: Game, b: Game, me: Side = FP): Change[] {
   if (a.hidden !== b.hidden) say('ring', b.hidden ? 'Turn the Progress counter to Hidden.' : 'The Fellowship is revealed: turn the Progress counter over.');
   if (a.corruption !== b.corruption) say('ring', `Corruption: ${b.corruption}.`);
   for (let i = 0; i < CN; i++) if (a.chr[i] !== b.chr[i]) {
-    if (b.chr[i] === GONE && a.chr[i]! >= IN_FELLOWSHIP) say('person', `${who(i)} is out of the game.`);
-    else if (a.chr[i] === IN_FELLOWSHIP) say('person', `${who(i)} leaves the Fellowship.`, b.chr[i]!);
+    const n = name(i), was = a.chr[i]!, now = b.chr[i]!, inside = was === IN_FELLOWSHIP;
+    const back = i === GANDALF && b.chr[GANDALF_WHITE] === WAITING ? ' Keep the figure near: Gandalf the White may still come.' : '';
+    // Two Companions come back as someone greater: the same figure, with a marker under it.
+    if (i === GANDALF && b.chr[GANDALF_WHITE]! >= 0) continue;
+    if (i === STRIDER && b.chr[ARAGORN]! >= 0) continue;
+    if (i === GANDALF_WHITE && now >= 0 && was === WAITING) say('person', `Put the Gandalf the White marker under the Gandalf figure, in ${regionName(now)}. The Gandalf the White card takes the place of Gandalf the Grey’s.`, now);
+    else if (i === ARAGORN && now >= 0 && was === WAITING) say('person', `Put the Aragorn marker under the Strider figure, in ${regionName(now)}. The Aragorn card takes the place of Strider’s.`, now);
+    else if (now === GONE && inside) say('person', `${who(i)} is out of the game: take the figure and the counter out of the Fellowship box, and the card out of the Guide box.${back}`);
+    else if (now === GONE && was >= 0) say('person', `${who(i)} is out of the game: take the figure off the map and put the card away.${back}`, was);
+    else if (inside && now >= 0) say('person', `${who(i)} leaves the Fellowship: move the figure to ${regionName(now)}, take the counter out of the Fellowship box, and lay the card on the table in front of ${me === FP ? 'you' : 'the Free Peoples’ side'}.`, now);
+    else if (was === WAITING && now >= 0) say('person', `Put ${n}’s figure in ${regionName(now)}, with the card beside the board.`, now);
   }
-  if (a.guide !== b.guide) say('person', `${who(b.guide)} is now the Guide.`);
+  if (a.guide !== b.guide) say('person', b.guide === GOLLUM ? 'Gollum is now the Guide: put the Gollum card in the Guide box, and the Gollum figure beside the Ring-bearers.' : `${who(b.guide)} is now the Guide: put ${name(b.guide)}’s card on top in the Guide box.`);
   if (a.huntSh !== b.huntSh || a.huntFp !== b.huntFp) say('eye', `Hunt Box: ${count(b.huntSh, me === SH ? 'die of yours' : 'Shadow die', me === SH ? 'dice of yours' : 'Shadow dice')}${b.huntFp ? ` and ${b.huntFp} ${me === SH ? 'of the Free Peoples' : 'of yours'}` : ''}.`);
   for (const p of [0, 1] as const) { const k = a.piles[me][p].length - b.piles[me][p].length; if (k > 0) say('card', `Draw ${count(k, `${p === 0 ? 'Character' : 'Strategy'} card`)}.`); }
   const them = me === FP ? SH : FP, theirs = them === SH ? 'The Shadow’s' : 'The Free Peoples’';
