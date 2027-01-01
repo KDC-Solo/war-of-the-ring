@@ -50,7 +50,7 @@ test('goes to war, brings Saruman and flies the Nazgûl', async ({ page }) => {
   await toMyTurn(page, dice);
   await useDie(page, 'Muster');
   await page.getByRole('button', { name: 'Move a nation towards war' }).click();
-  await page.getByRole('button', { name: 'Isengard' }).click();
+  await page.getByRole('button', { name: 'Isengard', exact: true }).click();
   await go(page);
   await expect(page.getByTestId('todo')).toContainText('move the Isengard counter down to At War');
   await expect(page.getByRole('img', { name: 'Isengard: third box to At War' })).toBeVisible();

@@ -1,9 +1,12 @@
 // Small drawings of the parts of the board that are not on the map.
 
-import { NATIONS, NATION_NAME } from '../engine/regions';
+import { useState } from 'react';
+import { NATIONS, NATION_NAME, type Nation } from '../engine/regions';
+import type { Game } from '../engine/game/state';
 import type { TrackStep } from '../engine/game/describe';
 import { START_POLITICS } from '../engine/setup';
 import { NationIcon } from './icons';
+import { Sheet } from './Sheet';
 
 export const TrackPicture = () => (
   <span className="pic track" role="img" aria-label="Fellowship Track with both counters on 0">
@@ -28,24 +31,62 @@ export const RingsPicture = () => (
 );
 
 const BOXES = ['Top box', 'Second box', 'Third box', 'At War'];
-export const PoliticsPicture = () => (
+/** What is printed on each nation's counter, which can be hard to make out. */
+export const COUNTER: Record<Nation, string> = {
+  dwarves: 'orange-brown, square lines', elves: 'flower with green and blue petals', gondor: 'white tree', north: 'dark purple, stars round the edge', rohan: 'white horse on green',
+  isengard: 'white hand on black', sauron: 'red and black, fiery eye', southrons: 'black snake on red',
+};
+/** The Political Track: at the start, or as it stands in a game. */
+export const PoliticsPicture = ({ g }: { g?: Game }) => (
   <span className="pic politics">
-    {BOXES.map((b, i) => (
-      <span key={b} className={`pol-box${i === 3 ? ' war' : ''}`}>
-        <span className="pol-name">{b}</span>
-        <span className="pol-in">
-          {NATIONS.filter((n) => START_POLITICS[n].box === i).map((n) => (
-            <span key={n} className="pol-n">
-              <NationIcon nation={n} size={18} />
-              <span>{NATION_NAME[n]}<small>{START_POLITICS[n].active ? 'Active' : 'Passive'}</small></span>
-            </span>
-          ))}
-          {i === 3 && <span className="hint">Empty at the start</span>}
+    {BOXES.map((b, i) => {
+      const here = NATIONS.filter((n, k) => (g ? g.pol[k] : START_POLITICS[n].box) === i);
+      return (
+        <span key={b} className={`pol-box${i === 3 ? ' war' : ''}`}>
+          <span className="pol-name">{b}</span>
+          <span className="pol-in">
+            {here.map((n) => {
+              const active = g ? !!g.act[NATIONS.indexOf(n)] : START_POLITICS[n].active;
+              return (
+                <span key={n} className={`pol-n${active ? '' : ' asleep'}`}>
+                  <NationIcon nation={n} size={18} />
+                  <span>{NATION_NAME[n]} <b className={`pol-side${active ? ' on' : ''}`}>{active ? 'Active' : 'Passive'}</b><small>Counter: {COUNTER[n]}</small></span>
+                </span>
+              );
+            })}
+            {here.length === 0 && <span className="hint">{g ? 'Empty' : 'Empty at the start'}</span>}
+          </span>
         </span>
-      </span>
-    ))}
+      );
+    })}
   </span>
 );
+
+/** All eight nations in one row: dashed while Passive, one bar for each step, red when At War. Opens the whole track. */
+export function NationsRow({ g }: { g: Game }) {
+  const [open, setOpen] = useState(false);
+  const say = (n: Nation, k: number) => `${NATION_NAME[n]}: ${g.pol[k] === 3 ? 'At War' : `${BOXES[g.pol[k]!]!.toLowerCase()}, ${g.act[k] ? 'Active' : 'Passive'}`}`;
+  return (
+    <>
+      <button type="button" className="nations" data-testid="nations" aria-label={`Political Track. ${NATIONS.map(say).join('. ')}`} onClick={() => setOpen(true)}>
+        {NATIONS.map((n, k) => (
+          <span key={n} className={`nat-one${g.act[k] ? '' : ' asleep'}${g.pol[k] === 3 ? ' war' : ''}`}>
+            <NationIcon nation={n} size={15} />
+            <span className="nat-steps">{[1, 2, 3].map((x) => <i key={x} className={g.pol[k]! >= x ? 'on' : ''} />)}</span>
+          </span>
+        ))}
+      </button>
+      {open && (
+        <Sheet title="Political Track" onClose={() => setOpen(false)}>
+          <p>Your board should look like this. The track is on the right edge, beside Mordor.</p>
+          <PoliticsPicture g={g} />
+          <p className="hint"><b>Active</b> means the blue side is up (red for the Shadow’s nations). <b>Passive</b> means the grey side is up: that nation cannot reach At War until something wakes it.</p>
+          <p className="hint">Only a nation <b>At War</b> can attack, bring in troops with dice or enter other nations’ lands.</p>
+        </Sheet>
+      )}
+    </>
+  );
+}
 
 /** One counter's step on the Political Track, top box first as on the board. */
 export const StepPicture = ({ step }: { step: TrackStep }) => {

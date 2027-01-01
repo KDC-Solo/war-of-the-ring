@@ -1,7 +1,7 @@
 // The game in progress: what the Shadow does, what to change on your board, and what you must decide.
 
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
-import type { Nation } from '../engine/regions';
+import { NATIONS, type Nation } from '../engine/regions';
 import type { Figures } from '../engine/setup';
 import type { March } from '../engine/game/army';
 import type { Pick } from '../engine/game/ask';
@@ -16,7 +16,7 @@ import { possibleCards, type Stop, type Table } from '../engine/game/table';
 import { ActionPanel, type PanelProps } from './ActionPanel';
 import { ArmyEditor } from './ArmyEditor';
 import { ArmyRow } from './ArmyRow';
-import { StepPicture } from './pictures';
+import { COUNTER, NationsRow, StepPicture } from './pictures';
 import type { Marks } from './BoardMap';
 import { CardPicker } from './CardPicker';
 import { DieFace, Pips } from './dice';
@@ -80,7 +80,7 @@ export function Board({ list, title, spot, onSpot }: { list: Change[]; title: st
       <h2>{title}</h2>
       <ul>
         {list.map((x, i) => x.c === 'say'
-          ? <li key={i}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={MARK[x.icon]} /></svg>{x.track ? <><span className="todo-text">{x.text}</span><StepPicture step={x.track} /></> : x.region === undefined ? <span>{x.text}</span> : <Place r={x.region} {...{ spot, onSpot }}>{x.text}</Place>}</li>
+          ? <li key={i}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={MARK[x.icon]} /></svg>{x.track ? <><span className="todo-text">{x.text} <small className="hint">On the counter: {COUNTER[NATIONS[x.track.nation]!]}.</small></span><StepPicture step={x.track} /></> : x.region === undefined ? <span>{x.text}</span> : <Place r={x.region} {...{ spot, onSpot }}>{x.text}</Place>}</li>
           : (
             <li key={i} className="todo-region">
               <Place r={x.region} {...{ spot, onSpot }}><b>{regionName(x.region)}</b>
@@ -108,6 +108,7 @@ export function PlayFlow({ play, onMarks, sitting, onGuide, onLearn, spot, onSpo
   return (
     <>
       <Score g={t.g} me={t.me} />
+      <NationsRow g={t.g} />
       {play.trouble && <p className="warn" role="alert">{play.trouble}</p>}
       {s.type === 'rival' ? <RivalMove key={beat} {...props} stop={s} news={news} board={board} {...{ spot, onSpot }} reminder={reminder} />
         : s.type === 'dice' ? <RollPanel key={beat} {...props} stop={s} onRoll={play.roll} recap={recap} reminder={reminder} />

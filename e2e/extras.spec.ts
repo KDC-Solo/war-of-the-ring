@@ -142,3 +142,15 @@ test('a broken game shows a way out instead of an empty page', async ({ page }) 
   expect(errors.length).toBeGreaterThan(0);
   errors.length = 0;
 });
+
+test('the nations are always in view, and a tap shows the Political Track', async ({ page }) => {
+  const row = page.getByTestId('nations');
+  await play(page, async () => (await row.count()) > 0);
+  await expect(row).toHaveAccessibleName(/The North: top box, Passive.*Elves|Elves: top box, Active/);
+  await row.click();
+  const sheet = page.getByRole('dialog', { name: 'Political Track' });
+  await expect(sheet.locator('.pol-n')).toHaveCount(8);
+  await expect(sheet.getByText('Counter: black snake on red')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toHaveCount(0);
+});
