@@ -7,7 +7,7 @@ import { FEATURES, MINDS, features, pack, type Feature } from './bot';
 import { FP, HOME, N, NATS, RN, SAURON, SH, VP, regionName, type Side } from './board';
 import { CARDS, addsTile, pileOf } from './cardlist';
 import { GOLLUM } from './hunt';
-import { ARAGORN, CHARACTERS, CN, GANDALF, GANDALF_WHITE, GONE, IN_FELLOWSHIP, STRIDER, TILES, WAITING, stackUnits, victoryPoints, type Face, type Game, type Stack } from './state';
+import { ARAGORN, CHARACTERS, CN, GANDALF, GANDALF_WHITE, GONE, IN_FELLOWSHIP, STRIDER, TILES, WAITING, WITCH_KING, stackUnits, victoryPoints, type Face, type Game, type Stack } from './state';
 import type { News } from './table';
 
 
@@ -60,7 +60,7 @@ export function describeAct(side: Side, act: Act): Told {
       : t(`Attacks ${regionName(act.to)}`, [`${stackText(act.army)} from ${regionName(act.from)}.`], [act.to], [act.from], [[act.from, act.to]]);
     case 'diplomacy': return t(`${nationName(act.nation)}: a step towards war`, ['Only its counter on the Political Track moves. Nothing changes on the map.']);
     case 'recruit': return t('Brings in new figures', act.list.map((x) => `${x.figure === 'leader' ? (x.nation === 6 ? 'A Nazgûl' : `A ${nationName(x.nation)} Leader`) : `${x.figure === 'elite' ? 'An' : 'A'} ${x.figure === 'elite' ? 'Elite' : 'Regular'} (${nationName(x.nation)})`} in ${regionName(x.region)}.`), act.list.map((x) => x.region));
-    case 'minion': return t(`${who(act.who)} appears`, [`In ${regionName(act.region)}. One more Shadow die from next turn.`], [act.region]);
+    case 'minion': return t(`${who(act.who)} appears`, [`In ${regionName(act.region)}. One more Shadow die from next turn.`, ...(act.who === WITCH_KING ? ['His coming alarms everyone: all nations of the Free Peoples become Active.'] : [])], [act.region]);
     case 'voice': return t('Saruman raises Isengard', [act.elites ? 'Two Regulars in Orthanc become Elites.' : 'One Regular in each Isengard settlement.']);
     case 'draw': return t('Draws an Event card', [act.pile === 0 ? 'Character deck.' : 'Strategy deck.']);
     case 'card': { const c = CARDS[side][act.card]!; return t(c.name, [c.does, ...(addsTile(act.card) ? ['Nothing changes on the board. The app keeps this tile, and it can be drawn only once the Fellowship is in Mordor.'] : [])]); }

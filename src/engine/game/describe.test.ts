@@ -3,7 +3,7 @@ import { FP, ORTHANC, RN, SH, at } from './board';
 import { CARDS, addsTile } from './cardlist';
 import { changes, describeAct } from './describe';
 import { GOLLUM } from './hunt';
-import { ARAGORN, GANDALF, GANDALF_WHITE, GONE, LEGOLAS, SARUMAN, STRIDER, newGame, type Game } from './state';
+import { ARAGORN, GANDALF, GANDALF_WHITE, GONE, LEGOLAS, SARUMAN, STRIDER, WITCH_KING, newGame, type Game } from './state';
 
 /** What the board list says after this change. */
 const told = (change: (g: Game) => void, before: (g: Game) => void = () => {}, me: 0 | 1 = FP): string[] => {
@@ -69,4 +69,10 @@ describe('cards that add a Hunt tile', () => {
       expect(describeAct(side, { a: 'card', card: k }).lines.join().includes('Nothing changes on the board'), c.name).toBe(addsTile(k));
     });
   });
+});
+
+it('says why the nations wake when the Witch-king comes', () => {
+  const lines = (who: number) => describeAct(SH, { a: 'minion', who, region: ORTHANC }).lines.join(' ');
+  expect(lines(WITCH_KING)).toContain('all nations of the Free Peoples become Active');
+  expect(lines(SARUMAN)).not.toContain('Active');
 });
