@@ -57,10 +57,10 @@ const card = (name: string, type: CardType, combat: Combat, does: string): Card 
 
 export const CARDS: readonly [readonly Card[], readonly Card[]] = [
   [
-    card('Elven Cloaks', 'character', 'It is a Gift', 'Adds a 0 tile to the Hunt in Mordor.'),
-    card('Elven Rope', 'character', 'It is a Gift', 'Adds a 0 tile to the Hunt in Mordor.'),
-    card('Phial of Galadriel', 'character', 'It is a Gift', 'Adds a −2 tile to the Hunt in Mordor.'),
-    card('Sméagol Helps Nice Master', 'character', 'It is a Gift', 'Adds a −1 tile to the Hunt in Mordor.'),
+    card('Elven Cloaks', 'character', 'It is a Gift', 'One good Hunt tile for Mordor: no damage.'),
+    card('Elven Rope', 'character', 'It is a Gift', 'One good Hunt tile for Mordor: no damage.'),
+    card('Phial of Galadriel', 'character', 'It is a Gift', 'One good Hunt tile for Mordor: it heals 2 Corruption.'),
+    card('Sméagol Helps Nice Master', 'character', 'It is a Gift', 'One good Hunt tile for Mordor: it heals 1 Corruption.'),
     card('Mithril Coat and Sting', 'character', 'Blade of Westernesse', 'Stays on the table: once, swap a Hunt tile for another.'),
     card('Axe and Bow', 'character', 'Mighty Attack', 'Stays while Gimli or Legolas is in the Fellowship: once, 1 less Hunt damage.'),
     card('Horn of Gondor', 'character', 'Mighty Attack', 'Stays while Boromir is in the Fellowship: once, 1 less Hunt damage.'),
@@ -108,10 +108,10 @@ export const CARDS: readonly [readonly Card[], readonly Card[]] = [
     card('Thranduil’s Archers', 'muster', 'Valour', 'An Elven unit in the Woodland Realm. Draw a Strategy card.'),
   ],
   [
-    card('Shelob’s Lair', 'character', 'One for the Dark Lord', 'Adds a tile worth a die roll to the Hunt in Mordor.'),
-    card('The Ring is Mine!', 'character', 'One for the Dark Lord', 'Adds an Eye tile that stops and reveals to the Hunt in Mordor.'),
-    card('On, On They Went', 'character', 'One for the Dark Lord', 'Adds a 3 tile that stops the Fellowship to the Hunt in Mordor.'),
-    card('Give it to Uss!', 'character', 'One for the Dark Lord', 'Adds a 1 tile that stops and reveals to the Hunt in Mordor.'),
+    card('Shelob’s Lair', 'character', 'One for the Dark Lord', 'One bad Hunt tile for Mordor: a die roll of damage, and the Fellowship stays on its step.'),
+    card('The Ring is Mine!', 'character', 'One for the Dark Lord', 'One bad Hunt tile for Mordor: an Eye. The Fellowship is revealed and stays on its step.'),
+    card('On, On They Went', 'character', 'One for the Dark Lord', 'One bad Hunt tile for Mordor: 3 damage, and the Fellowship stays on its step.'),
+    card('Give it to Uss!', 'character', 'One for the Dark Lord', 'One bad Hunt tile for Mordor: 1 damage. The Fellowship is revealed and stays on its step.'),
     card('Orc Patrol', 'character', 'Cruel as Death', 'Fellowship outside the settlements: draw a Hunt tile.'),
     card('Isildur’s Bane', 'character', 'Cruel as Death', 'Fellowship outside the settlements: draw a Hunt tile. Only the Ring can take the damage.'),
     card('Foul Thing from the Deep', 'character', 'They are Terrible', 'Fellowship outside the settlements: draw a Hunt tile. Damage kills a random Companion.'),
@@ -177,3 +177,5 @@ export const STAYS: readonly [readonly number[], readonly number[]] = [
   [MITHRIL_COAT, AXE_AND_BOW, HORN_OF_GONDOR, WIZARDS_STAFF, LAST_BATTLE, POWER_TOO_GREAT, TOM_BOMBADIL],
   [WORN_WITH_SORROW, CREBAIN, BALROG, PALANTIR, WORMTONGUE, DENETHORS_FOLLY, THREATS],
 ];
+/** The first four cards of each Character deck put a special tile in the Hunt. */
+export const addsTile = (card: number): boolean => card < 4;

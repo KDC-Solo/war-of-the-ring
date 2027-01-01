@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FP, ORTHANC, RN, SH, at } from './board';
-import { changes } from './describe';
+import { CARDS, addsTile } from './cardlist';
+import { changes, describeAct } from './describe';
 import { GOLLUM } from './hunt';
 import { ARAGORN, GANDALF, GANDALF_WHITE, GONE, LEGOLAS, SARUMAN, STRIDER, newGame, type Game } from './state';
 
@@ -58,5 +59,14 @@ describe('What to change on the board', () => {
   });
   it('points at the counter on the Political Track', () => {
     expect(told((g) => { g.pol[6] = 3; }).join()).toContain('move the Sauron counter down to At War');
+  });
+});
+
+describe('cards that add a Hunt tile', () => {
+  it('are told apart from all others, and say that nothing moves', () => {
+    for (const side of [FP, SH] as const) CARDS[side].forEach((c, k) => {
+      expect(addsTile(k), c.name).toBe(c.does.includes('Hunt tile for Mordor'));
+      expect(describeAct(side, { a: 'card', card: k }).lines.join().includes('Nothing changes on the board'), c.name).toBe(addsTile(k));
+    });
   });
 });

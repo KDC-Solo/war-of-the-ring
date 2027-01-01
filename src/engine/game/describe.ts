@@ -5,7 +5,7 @@ import type { Figures } from '../setup';
 import type { Act, Choice } from './actions';
 import { FEATURES, MINDS, features, pack, type Feature } from './bot';
 import { FP, HOME, N, NATS, RN, SAURON, SH, VP, regionName, type Side } from './board';
-import { CARDS } from './cardlist';
+import { CARDS, addsTile } from './cardlist';
 import { GOLLUM } from './hunt';
 import { ARAGORN, CHARACTERS, CN, GANDALF, GANDALF_WHITE, GONE, IN_FELLOWSHIP, STRIDER, TILES, WAITING, stackUnits, victoryPoints, type Face, type Game, type Stack } from './state';
 import type { News } from './table';
@@ -63,7 +63,7 @@ export function describeAct(side: Side, act: Act): Told {
     case 'minion': return t(`${who(act.who)} appears`, [`In ${regionName(act.region)}. One more Shadow die from next turn.`], [act.region]);
     case 'voice': return t('Saruman raises Isengard', [act.elites ? 'Two Regulars in Orthanc become Elites.' : 'One Regular in each Isengard settlement.']);
     case 'draw': return t('Draws an Event card', [act.pile === 0 ? 'Character deck.' : 'Strategy deck.']);
-    case 'card': { const c = CARDS[side][act.card]!; return t(c.name, [c.does]); }
+    case 'card': { const c = CARDS[side][act.card]!; return t(c.name, [c.does, ...(addsTile(act.card) ? ['Nothing changes on the board. The app keeps this tile, and it can be drawn only once the Fellowship is in Mordor.'] : [])]); }
     case 'dispel': return t(`Removes ${CARDS[side === SH ? FP : SH][act.card]!.name}`, ['Take that card off the table.']);
     case 'gandalf': return t('Gandalf the White returns', [`In ${regionName(act.region)}. One more die from next turn.`], [act.region]);
     case 'aragorn': return t('Aragorn is crowned', ['He takes Strider’s place. One more die from next turn.']);
@@ -211,7 +211,8 @@ export function changes(a: Game, b: Game, me: Side = FP): Change[] {
 export interface Item { side: Side | -1; text: string; dice?: number[]; faces?: string[]; big?: boolean }
 export const tileText = (i: number): string => {
   const t = TILES[i]!;
-  return `${t.value === 'eye' ? 'Eye' : t.value === 'die' ? 'a die roll' : t.value}${t.reveal ? ', reveals the Fellowship' : ''}${t.stop ? ', stops it' : ''}`;
+  const worth = t.value === 'eye' ? 'an Eye' : t.value === 'die' ? 'a die roll of damage' : t.value < 0 ? `heals ${-t.value} Corruption` : t.value === 0 ? 'no damage' : `${t.value} damage`;
+  return `${worth}${t.reveal ? ', reveals the Fellowship' : ''}${t.stop ? ', and it stays on its step' : ''}`;
 };
 export function items(news: readonly News[], me: Side = FP): Item[] {
   const out: Item[] = [], them = me === FP ? SH : FP, They = them === SH ? 'The Shadow' : 'The Free Peoples', s = them === SH ? 's' : '';
