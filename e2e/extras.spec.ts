@@ -145,6 +145,7 @@ test('a broken game shows a way out instead of an empty page', async ({ page }) 
 
 test('the nations are always in view, and a tap shows the Political Track', async ({ page }) => {
   const row = page.getByTestId('nations');
+  await expect(page.getByRole('img', { name: 'Elven Rings: 3 with you, 0 with the Shadow, 0 used up' })).toBeVisible();
   await play(page, async () => (await row.count()) > 0);
   await expect(row).toHaveAccessibleName(/The North: top box, Passive.*Elves|Elves: top box, Active/);
   await row.click();

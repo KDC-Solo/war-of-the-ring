@@ -7,7 +7,7 @@ import type { Act, Choice } from './actions';
 import { chance, type Ask, type Pick } from './ask';
 import { SKILLS, STYLES, bot, preview, type Player, type Skill } from './bot';
 import { FP, SH, other, type Side } from './board';
-import { changes, describeChoice, items, reason, type Change, type Item } from './describe';
+import { changes, describeChoice, items, reason, stepText, type Change, type Item } from './describe';
 import { pileOf } from './cardlist';
 import { clone, newGame, type Game } from './state';
 import { turn } from './turn';
@@ -150,19 +150,29 @@ export class Table {
     t.story = [];
     this.go(log);
   }
-  /** Everything that has happened, oldest first. */
-  get history(): Story[] { return [...(this.save.past ?? []), ...this.turns.flatMap((t) => t.story ?? [])]; }
+  /** Everything that has happened, oldest first, with the action still on the table at the end. */
+  get history(): Story[] {
+    const open = this.written();
+    return [...(this.save.past ?? []), ...this.turns.flatMap((t) => t.story ?? []), ...(open ? [open] : [])];
+  }
+  /** The page being written, as it reads so far. Null while it is empty. */
+  private written(): Story | null {
+    const { side, choice, from, news } = this.page, begun = !!this.turns[this.turns.length - 1]!.story?.length;
+    const told = choice && describeChoice(side as 0 | 1, choice), done = changes(from, this.g, this.me), heard = items(news.filter((n) => n.n !== 'turn'), this.me);
+    if (!told && !done.length && !heard.length) return null;
+    const why = side === this.them ? reason(from, this.g, this.them, this.me) : null;
+    // Two steps of one nation would read the same, so say which step it was.
+    const step = choice?.do === 'die' && choice.act.a === 'diplomacy' ? done.find((c) => c.c === 'say' && c.track) : undefined;
+    const lines = step?.c === 'say' && step.track ? [stepText(step.track)] : told?.lines ?? [];
+    return {
+      turn: this.g.turn, side, title: told?.title ?? (begun ? 'The turn ends' : 'The turn begins'), lines, ...(why ? { why } : {}),
+      items: heard, changes: done, regions: told ? [...new Set([...told.from, ...told.to])] : [], arrows: told?.arrows ?? [],
+    };
+  }
   /** Finish the page being written, and start the next. */
   private turnPage(side: 0 | 1 | -1, choice: Choice | null): void {
-    const { side: who, choice: did, from, news } = this.page, story = this.turns[this.turns.length - 1]!.story ??= [];
-    const told = did && describeChoice(who as 0 | 1, did), done = changes(from, this.g, this.me), heard = items(news.filter((n) => n.n !== 'turn'), this.me);
-    if (told || done.length || heard.length) {
-      const why = who === this.them ? reason(from, this.g, this.them, this.me) : null;
-      story.push({
-        turn: this.g.turn, side: who, title: told?.title ?? (story.length ? 'The turn ends' : 'The turn begins'), lines: told?.lines ?? [], ...(why ? { why } : {}),
-        items: heard, changes: done, regions: told ? [...new Set([...told.from, ...told.to])] : [], arrows: told?.arrows ?? [],
-      });
-    }
+    const done = this.written();
+    if (done) (this.turns[this.turns.length - 1]!.story ??= []).push(done);
     this.page = { side, choice, from: clone(this.g), news: [] };
   }
   private begin(g: Game, shown: Iterable<number>): void {

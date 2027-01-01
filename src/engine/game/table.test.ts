@@ -129,6 +129,27 @@ describe('the history', () => {
     expect(t.history).toEqual(before);
     expect(new Table(json(t), FAST).history).toEqual(before);
   });
+  it('has the newest action too, at every moment and after every undo', () => {
+    const t = new Table({ v: 1, seed: 21, turns: [] }, FAST), luck = structuredClone(t.g);
+    for (let i = 0; i < 260 && t.stop.type !== 'over'; i++) {
+      person(t, luck, 0.15);
+      const now = t.save.turns.length - 1, kept = t.save.turns.slice(0, now).reduce((n, x) => n + x.story!.length, 0);
+      const acted = t.save.turns[now]!.log.filter((e) => e.a !== null && typeof e.a === 'object' && 'do' in e.a).length;
+      const told = t.history.slice(kept).filter((x) => x.side >= 0);
+      expect(told.length).toBe(acted);
+      if (t.stop.type === 'rival') expect(told.at(-1)!.side).toBe(t.them);
+    }
+  }, 30000);
+  it('tells two steps of the same nation apart', () => {
+    const t = new Table({ v: 1, seed: 5, turns: [] }, FAST), said = new Set<string>();
+    for (let i = 0; i < 60; i++) {
+      if (t.stop.type === 'rival') t.answer(null);
+      else if (t.stop.type === 'dice') t.answer(t.stop.q.type === 'action_dice' ? Array(t.stop.q.count).fill('muster') : Array(t.stop.q.count).fill(1));
+      else if (t.stop.type === 'pick') { const o = t.stop.q.options as Choice[]; t.answer(o.find((c) => c?.do === 'die' && c.act.a === 'diplomacy' && c.act.nation === 0) ?? o[0]); }
+    }
+    for (const x of t.history) if (x.side === FP && x.title.startsWith('Dwarves')) said.add(x.lines.join());
+    expect([...said].slice(0, 2)).toEqual(['From the top box to the second box.', 'From the second box to the third box.']);
+  });
   it('keeps old turns readable after they are too old to take back', () => {
     const { t } = played(420), all = structuredClone(t.history), s = JSON.parse(JSON.stringify(trimmed(t))) as Save;
     expect(t.save.turns.length).toBeGreaterThan(4);

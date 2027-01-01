@@ -133,6 +133,8 @@ export type Change =
 export interface TrackStep { nation: number; from: number; to: number; active: boolean }
 
 const BOX = ['the top box', 'the second box', 'the third box', 'At War'];
+/** "From the top box to the second box." */
+export const stepText = (x: TrackStep): string => `From ${BOX[x.from]} to ${BOX[x.to]}.`;
 export function changes(a: Game, b: Game, me: Side = FP): Change[] {
   const out: Change[] = [];
   const say = (icon: Extract<Change, { c: 'say' }>['icon'], text: string, region?: number) => out.push({ c: 'say', icon, text, ...(region !== undefined ? { region } : {}) });

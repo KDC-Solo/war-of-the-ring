@@ -182,7 +182,8 @@ tbody tr { border-top: 1px solid var(--line); }
 /* The game in progress. */
 .score { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin: 0; padding: 10px 18px; background: var(--paper-2); border-bottom: 1px solid var(--line); font-size: 0.82rem; flex: none; }
 .score dt { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .score dt b { color: var(--ink); font-size: 0.95rem; } .score dd { margin: 0; }
-.ring-state { font-weight: 600; line-height: 1; }
+.ring-state { font-weight: 600; line-height: 1; } .score > div:last-child { grid-column: 1 / -1; display: flex; gap: 8px; align-items: baseline; }
+.ring-count { display: flex; gap: 5px; height: 17px; } .ring-count .gold { stroke: #b8860f; } .ring-count .eye { stroke: var(--shadow); } .ring-count .gone { stroke: var(--line); }
 .bar { display: flex; gap: 2px; } .bar i { flex: 1; height: 7px; border-radius: 2px; background: var(--line); }
 .bar.ring .on { background: #b8860f; } .bar.shadow .on { background: var(--shadow); } .bar.free .on { background: var(--free); }
 .face { display: inline-grid; place-items: center; flex: none; border-radius: 22%; color: #fff; }
@@ -292,7 +293,7 @@ tbody tr { border-top: 1px solid var(--line); }
   .panel-body { padding: 8px 16px 16px; gap: 8px; }
   .panel-body h1 { font-size: 1.55rem; margin-top: -6px; }
   .dots { margin: -14px -4px -12px; }
-  .score { grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: 2px 12px; padding: 4px 16px 7px; font-size: 0.74rem; } .score > div:last-child { grid-column: 1 / -1; display: flex; gap: 8px; align-items: baseline; }
+  .score { grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: 2px 12px; padding: 4px 16px 7px; font-size: 0.74rem; } .score > div:last-child { grid-column: auto / span 2; }
   .folded .score { display: none; }
   .region-card { left: 0; right: 0; bottom: 0; width: auto; max-height: 54dvh; border-radius: 14px 14px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   .sheet { margin: auto 0 0; border-radius: 14px 14px 0 0; } .sheet.lesson { width: 100vw; }

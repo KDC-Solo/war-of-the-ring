@@ -30,6 +30,17 @@ export const RingsPicture = () => (
   </span>
 );
 
+/** The three Elven Rings: gold with the Free Peoples, a red eye once the Shadow has it, faint when used by both. */
+export const RingCount = ({ mine, theirs, me }: { mine: number; theirs: number; me: 0 | 1 }) => (
+  <span className="ring-count" role="img" aria-label={`Elven Rings: ${mine} with ${me ? 'the Free Peoples' : 'you'}, ${theirs} with ${me ? 'you' : 'the Shadow'}, ${3 - mine - theirs} used up`}>
+    {[0, 1, 2].map((i) => (
+      <svg key={i} viewBox="0 0 24 24" width="17" height="17" fill="none" strokeWidth={3} strokeLinejoin="round" aria-hidden className={i < mine ? 'gold' : i < mine + theirs ? 'eye' : 'gone'}>
+        {i < mine || i >= mine + theirs ? <circle cx="12" cy="12" r="8" /> : <><path d="M12 2 20 12 12 22 4 12Z" /><circle cx="12" cy="12" r="2" /></>}
+      </svg>
+    ))}
+  </span>
+);
+
 const BOXES = ['Top box', 'Second box', 'Third box', 'At War'];
 /** What is printed on each nation's counter, which can be hard to make out. */
 export const COUNTER: Record<Nation, string> = {
