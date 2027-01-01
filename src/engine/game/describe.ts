@@ -5,7 +5,7 @@ import type { Figures } from '../setup';
 import type { Act, Choice } from './actions';
 import { FEATURES, MINDS, features, pack, type Feature } from './bot';
 import { FP, HOME, N, NATS, RN, SAURON, SH, VP, regionName, type Side } from './board';
-import { CARDS, addsTile } from './cardlist';
+import { CARDS, addsTile, pileOf } from './cardlist';
 import { GOLLUM } from './hunt';
 import { ARAGORN, CHARACTERS, CN, GANDALF, GANDALF_WHITE, GONE, IN_FELLOWSHIP, STRIDER, TILES, WAITING, stackUnits, victoryPoints, type Face, type Game, type Stack } from './state';
 import type { News } from './table';
@@ -234,7 +234,7 @@ export function items(news: readonly News[], me: Side = FP): Item[] {
     case 'cards': for (const side of [FP, SH] as const) { const c = x.cards[side]; if (c >= 0) { const k = CARDS[side][c]!; out.push({ side, text: `${side === me ? 'You play' : `${They} play${s}`} ${k.combat} (${k.name})` }); } } break;
     case 'pick': {
       const { q, a } = x, say = (text: string) => out.push({ side: q.side, text });
-      if (q.side === me) break;
+      if (q.side === me) { if (q.why === 'discard') say(`You discard a ${pileOf(a as number) === 0 ? 'Character' : 'Strategy'} card.`); break; }
       if (q.why === 'hunt_dice') say(`The Shadow sets aside ${count(a as number, 'die', 'dice')} to hunt.`);
       else if (q.why === 'use_table_card' && a === true) say(`${They} use${s} ${CARDS[q.side][q.about as number]!.name}.`);
       else if (q.why === 'hunt_card' && (a as number) >= 0) say(`They use ${CARDS[FP][a as number]!.name}.`);

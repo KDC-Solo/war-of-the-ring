@@ -119,7 +119,7 @@ export function PlayFlow({ play, onMarks, sitting, onGuide, onLearn, spot, onSpo
   const recap = <>{news.length > 0 && <NewsList list={news} />}{back && <Undone same={!board.length} />}<Board list={board} title={back ? 'Put your board back to this' : 'Your board now'} {...{ spot, onSpot }} />{ask}</>;
   return (
     <>
-      {page !== null && <MyCards t={t} page={page} onPage={setPage} onTell={play.tell} onClose={() => setPage(null)} />}
+      {page !== null && <MyCards t={t} page={page} onPage={setPage} onTell={play.tell} onCount={play.recount} onClose={() => setPage(null)} />}
       <Score g={t.g} me={t.me} />
       <FellowshipRow g={t.g} me={t.me} />
       <NationsRow g={t.g} />

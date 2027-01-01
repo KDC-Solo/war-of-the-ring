@@ -322,6 +322,52 @@ describe('the person’s own cards', () => {
     expect(t.possible().filter((c) => pileOf(c) === 0)).toEqual([CLOAKS]);
     expect(t.possible().filter((c) => pileOf(c) === 1)).toHaveLength(24);
   });
+  it('can be counted differently: one more of a deck, one less of the other, without drawing anything', () => {
+    const held = (t: Table) => [0, 1].map((p) => t.g.hands[FP].filter((c) => pileOf(c) === p).length);
+    const t = new Table({ v: 1, seed: 8, turns: [], me: FP }, FAST);
+    until(t, () => mine(t));
+    t.tell([CLOAKS]);
+    expect(held(t)).toEqual([1, 1]);
+    // The only Character card is a known one, so there is no other to take away.
+    expect(t.canRecount(0, -1)).toBe(false);
+    t.recount(0, 1); t.recount(1, -1);
+    expect(held(t)).toEqual([2, 0]); expect(t.unknown).toEqual([1, 0]);
+    expect(t.known).toEqual([CLOAKS]);
+    expect(changes(t.before, t.g, FP)).toEqual([]);
+    t.tell([CLOAKS, 5]);
+    const back = new Table(json(t), FAST);
+    expect(held(back)).toEqual([2, 0]); expect(back.known).toEqual([CLOAKS, 5]);
+    expect(back.g).toEqual(t.g);
+    const draws = JSON.stringify(t.history).match(/Draw 1/g)?.length;
+    pass(t);
+    expect(new Table(json(t), FAST).g).toEqual(t.g);
+    expect(JSON.stringify(t.history).match(/Draw 1/g)?.length).toBe(draws);
+    t.undo();
+    expect(held(t)).toEqual([2, 0]); expect(t.known.slice().sort()).toEqual([CLOAKS, 5].sort());
+    expect(new Table(json(t), FAST).g).toEqual(t.g);
+    const now = t.g.turn;
+    until(t, () => t.g.turn > now);
+    expect(held(t)).toEqual([3, 1]);
+  });
+  it('can be changed again and again, and still come back the same from a save', () => {
+    for (const [me, seed] of [[FP, 51], [SH, 52]] as const) {
+      const t = new Table({ v: 1, seed, turns: [], me }, FAST), luck = newGame(seed);
+      const dice = (n: number) => Math.floor(random(luck) * n);
+      for (let i = 0; i < 160 && t.stop.type !== 'over'; i++) {
+        for (let k = dice(3); k > 0; k--) {
+          const p = dice(2) as 0 | 1;
+          if (dice(3) === 0) t.recount(p, dice(2) ? 1 : -1);
+          else if (dice(3) === 0 && t.known.length) t.tell(t.known.slice(1));
+          else if (t.unknown[p] > 0) t.tell([...t.known, t.possible().filter((c) => pileOf(c) === p && !t.known.includes(c))[dice(5)]!].filter((c) => c !== undefined));
+        }
+        if (dice(8) === 0 && t.canUndo) t.undo();
+        if (i % 4 === 0) { const b = new Table(json(t), FAST); expect(b.g).toEqual(t.g); expect(b.known).toEqual(t.known); expect(b.stop.type).toBe(t.stop.type); }
+        expect(t.known.every((c) => t.g.hands[me].includes(c))).toBe(true);
+        expect(new Set([...t.g.hands[me], ...t.g.piles[me][0], ...t.g.piles[me][1]]).size).toBe(t.g.hands[me].length + t.g.piles[me][0].length + t.g.piles[me][1].length);
+        pass(t);
+      }
+    }
+  }, 60000);
   it('are used for suggestions only when told', () => {
     const t = new Table({ v: 1, seed: 8, turns: [], me: FP }, FAST);
     let played = 0;

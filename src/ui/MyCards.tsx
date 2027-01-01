@@ -3,6 +3,7 @@
 import { usedAs } from '../engine/game/actions';
 import { CARDS, COMBAT, pileOf } from '../engine/game/cardlist';
 import { cardProblem } from '../engine/game/cards';
+import { HAND } from '../engine/game/hand';
 import { FACE_NAME } from '../engine/game/describe';
 import type { Face } from '../engine/game/state';
 import type { Table } from '../engine/game/table';
@@ -30,7 +31,7 @@ function Status({ t, card }: { t: Table; card: number }) {
 
 /** What is open: the list, or choosing a card of one deck. */
 export type Page = 'list' | 0 | 1;
-export function MyCards({ t, page, onPage, onTell, onClose }: { t: Table; page: Page; onPage: (p: Page) => void; onTell: (cards: number[]) => void; onClose: () => void }) {
+export function MyCards({ t, page, onPage, onTell, onCount, onClose }: { onCount: (p: 0 | 1, by: 1 | -1) => void; t: Table; page: Page; onPage: (p: Page) => void; onTell: (cards: number[]) => void; onClose: () => void }) {
   const { me, known, unknown } = t, held = t.g.hands[me];
   if (page !== 'list') {
     const cards = t.possible().filter((c) => pileOf(c) === page && !known.includes(c));
@@ -43,12 +44,14 @@ export function MyCards({ t, page, onPage, onTell, onClose }: { t: Table; page: 
   }
   return (
     <Sheet title="My cards" page="list" onClose={onClose}>
-      <p className="hint">Tell the app what you hold, and it can suggest when to play it. {me === 0 ? 'The Shadow does' : 'The Free Peoples do'} not use this.</p>
+      <p className="hint">Tell the app what you hold, and it can suggest when to play it. {me === 0 ? 'The Shadow does' : 'The Free Peoples do'} not use this. Is a number below different from your real hand? Put it right with − and +.{held.length >= HAND && ' Six is the most you can hold, so start with −.'}</p>
       {([0, 1] as const).map((p) => {
         const n = held.filter((c) => pileOf(c) === p).length;
         return (
           <section key={p} className="my-deck" aria-label={`${DECKS[p]} cards`}>
-            <h3>{DECKS[p]}: {cardsText(n)}</h3>
+            <h3>{DECKS[p]}: {cardsText(n)}
+              <span className="count">{([-1, 1] as const).map((by) => <button key={by} type="button" className="icon-btn" disabled={!t.canRecount(p, by)} aria-label={`I hold one ${DECKS[p]} card ${by < 0 ? 'less' : 'more'}`} onClick={() => onCount(p, by)}><Icon name={by < 0 ? 'minus' : 'plus'} /></button>)}</span>
+            </h3>
             <ul className="my-cards">
               {known.filter((c) => pileOf(c) === p).map((c) => {
                 const k = CARDS[me][c]!;

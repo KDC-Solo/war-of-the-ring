@@ -210,6 +210,11 @@ test('asks which cards you drew, remembers them, and says why one cannot be play
   await page.getByRole('button', { name: /^My cards/ }).click();
   await sheet.getByRole('button', { name: 'Remove Dead Men of Dunharrow' }).click();
   await expect(sheet.locator('.my-cards li')).toHaveCount(0);
+  // And a count that differs from the real hand can be put right.
+  const count = sheet.getByRole('heading', { name: /Character: 1 card/ });
+  await expect(count).toBeVisible();
+  const more = sheet.getByRole('button', { name: 'I hold one Character card more' });
+  if (await more.isEnabled()) { await more.click(); await expect(sheet.getByRole('heading', { name: /Character: 2 cards/ })).toBeVisible(); }
 });
 
 test('the question about cards can be skipped, or switched off', async ({ page }) => {
