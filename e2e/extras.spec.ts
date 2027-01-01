@@ -18,7 +18,7 @@ async function play(page: Page, stop: () => Promise<boolean>, most = 40) {
   for (let i = 0; i < most && !(await stop()); i++) {
     const at = await id(page);
     if (at === 'roll') await page.getByRole('button', { name: 'Roll for me' }).click();
-    else if (at === 'rival-move') await page.locator('.panel-foot .primary').click();
+    else if (at === 'rival-move' || at === 'my-move') await page.locator('.panel-foot .primary').click();
     else if (at === 'your-turn') {
       if (!(await page.locator('.kinds button').count())) await page.locator('.dice-row-pick button').first().click();
       await page.getByRole('button', { name: 'Set the die aside' }).click();
@@ -174,8 +174,8 @@ test('after an undo it says which places to put back', async ({ page }) => {
   // The Shadow may move twice in a row. Wait for a move that is followed by something of yours.
   for (let i = 0; i < 20; i++) {
     await play(page, async () => (await id(page)) === 'rival-move' && (await page.locator('.todo-region').count()) > 0);
-    await expect(page.locator('.todo-region').first()).toContainText(/Before.*Now/s);
-    place = await page.locator('.todo-region b').first().innerText();
+    await expect(page.locator('.todo-region').first()).toContainText(/(Take off|Put on|Move).*Now/s);
+    place = (await page.locator('.todo-region .todo-text > b').first().evaluate((b) => b.firstChild!.textContent))!;
     await page.locator('.panel-foot .primary').click();
     if ((await id(page)) === 'your-turn') break;
   }

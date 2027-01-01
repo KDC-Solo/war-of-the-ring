@@ -3,7 +3,7 @@
 import { NATIONS, NATION_NAME, REGION_IDS, type Nation } from '../regions';
 import type { Figures } from '../setup';
 import type { Act, Choice } from './actions';
-import type { Tally } from './battle';
+import type { Battle, Tally } from './battle';
 import { FEATURES, MINDS, features, pack, type Feature } from './bot';
 import { FP, HOME, N, NATS, RN, SAURON, SH, VP, regionName, type Side } from './board';
 import { CARDS, addsTile, pileOf } from './cardlist';
@@ -76,6 +76,12 @@ export const describeChoice = (side: Side, c: Choice): Told =>
     : c.do === 'ring' ? { title: 'Uses an Elven Ring', lines: [`${FACE_NAME[c.die]} becomes ${FACE_NAME[c.to]}.`], from: [], to: [], arrows: [] }
       : describeAct(side, c.act);
 
+/** The title of your own action, told to you. */
+export const yours = (title: string): string => {
+  const [first, ...rest] = title.split(' '), verb = ({ Moves: 'move', Attacks: 'attack', Brings: 'bring', Draws: 'draw', Removes: 'remove', Sets: 'set', Uses: 'use' } as Record<string, string>)[first!];
+  return verb ? `You ${[verb, ...rest].join(' ')}` : title;
+};
+
 const WHY_DARK: Partial<Record<Feature, string>> = {
   race: 'It wants to stop the Ring-bearers in time.', revealed: 'It wants the Fellowship in the open.', stalker: 'It is hunting the Ring-bearers.', huntDice: 'It is hunting the Ring-bearers.',
   vp: 'It is conquering your lands.', threat: 'It is closing in on your cities.', grip: 'It is about to strike.', siege: 'It wants a siege.',
@@ -128,25 +134,77 @@ export function reason(from: Game, to: Game, side: Side = SH, me: Side = FP): st
 
 // ---- what to change on the board -------------------------------------------------------------------------------
 export type Change =
-  /** Who stands in a region now, and who stood there before. */
-  | { c: 'region'; region: number; free: Army; shadow: Army; people: number[]; was?: { free: Army; shadow: Army; people: number[] } }
+  /** Who stands in a region now. `off` and `on`: the figures to take away and to add. `later`: another line still changes it.
+   *  Older histories say who stood there before (`was`) instead. */
+  | { c: 'region'; region: number; free: Army; shadow: Army; people: number[]; was?: Standing; off?: Army; on?: Army; notes?: string[]; later?: boolean }
+  /** Figures that go from one region to another, and who stands in those regions after it. */
+  | { c: 'move'; from: number; to: number; army: Army; people: number[]; after: (Standing & { region: number })[] }
   | { c: 'say'; icon: 'war' | 'flag' | 'ring' | 'person' | 'card' | 'eye'; text: string; region?: number; track?: TrackStep };
+export interface Standing { free: Army; shadow: Army; people: number[] }
+/** A move somebody made. Without `army`: whoever went that way. */
+export interface Went { side: Side; from: number; to: number; army?: Stack }
 /** A counter on the Political Track: its box before and after, 0 at the top and 3 At War. */
 export interface TrackStep { nation: number; from: number; to: number; active: boolean }
 
 const BOX = ['the top box', 'the second box', 'the third box', 'At War'];
 /** "From the top box to the second box." */
 export const stepText = (x: TrackStep): string => `From ${BOX[x.from]} to ${BOX[x.to]}.`;
-export function changes(a: Game, b: Game, me: Side = FP): Change[] {
-  const out: Change[] = [];
-  const say = (icon: Extract<Change, { c: 'say' }>['icon'], text: string, region?: number) => out.push({ c: 'say', icon, text, ...(region !== undefined ? { region } : {}) });
-  for (let r = 0; r < RN; r++) {
-    let differs = false;
-    for (let n = 0; n < N && !differs; n++) { const i = n * RN + r; differs = a.reg[i] !== b.reg[i] || a.eli[i] !== b.eli[i] || a.ldr[i] !== b.ldr[i]; }
-    for (let i = 0; i < CN && !differs; i++) differs = (a.chr[i] === r) !== (b.chr[i] === r);
-    const at = (g: Game) => ({ free: standing(g, FP, r), shadow: standing(g, SH, r), people: [...peopleAt(g, FP, r), ...peopleAt(g, SH, r)] });
-    if (differs) out.push({ c: 'region', region: r, ...at(b), was: at(a) });
+/** The moves in an action: those of the action itself, and those a card or a battle brought along. */
+export function movesOf(choice: Choice | null, news: readonly News[]): Went[] {
+  const out: Went[] = [], act = choice?.do === 'die' ? choice.act : null;
+  const fly = (l: readonly { from: number; to: number; count: number }[]) => out.push(...l.map((m): Went => ({ side: SH, from: m.from, to: m.to, army: { reg: [], eli: [], ldr: [0, 0, 0, 0, 0, 0, m.count, 0], chars: [] } })));
+  // An army belongs to one side, and its nations say which.
+  const sideOf = (s: Stack): Side => (NATS[FP].some((n) => (s.reg[n] ?? 0) + (s.eli[n] ?? 0) + (s.ldr[n] ?? 0) > 0) ? FP : SH);
+  if (act?.a === 'march') out.push(...act.moves.map((m): Went => ({ side: sideOf(m.army), ...m })));
+  if (act?.a === 'minions') fly(act.nazgul);
+  for (const x of news) if (x.n === 'pick' && x.a !== null && x.a !== -1) {
+    const { q, a } = x, b = q.about as Battle, other_ = q.side === FP ? SH : FP;
+    if (q.why === 'card_army') { const m = a as { from: number; to?: number; path?: number[]; army?: Stack }, to = m.path?.[m.path.length - 1] ?? m.to; if (m.army && to !== undefined && to !== m.from) out.push({ side: q.side, from: m.from, to, army: m.army }); }
+    else if (q.why === 'card_nazgul') fly((a as { nazgul: { from: number; to: number; count: number }[] }).nazgul);
+    else if (q.why === 'advance' && b.from !== b.to) out.push({ side: q.side, from: b.from, to: b.to, army: a as Stack });
+    else if (q.why === 'retreat') out.push({ side: q.side, from: b.to, to: a as number }, { side: other_, from: b.from, to: b.to });
   }
+  return out;
+}
+const FIG = [['reg', 'regular'], ['eli', 'elite'], ['ldr', 'leader']] as const;
+/** Figures that changed region, and figures that came or went, as few things to do by hand as possible. */
+function figures(a: Game, b: Game, known: readonly Went[], me: Side): Change[] {
+  type Counts = Record<number, [number, number, number]>;
+  const moves = new Map<string, { from: number; to: number; army: Army; people: number[] }>(), off: Record<number, Counts> = {}, on: Record<number, Counts> = {};
+  const go = (from: number, to: number) => { const k = `${from}>${to}`; if (!moves.has(k)) moves.set(k, { from, to, army: {}, people: [] }); return moves.get(k)!; };
+  for (let n = 0; n < N; n++) FIG.forEach(([pile, as], f) => {
+    const d = Array.from({ length: RN }, (_, r) => b[pile][n * RN + r]! - a[pile][n * RN + r]!), side: Side = NATS[FP].includes(n) ? FP : SH;
+    const move = (from: number, to: number, most = Infinity) => {
+      const k = Math.min(most, -d[from]!, d[to]!);
+      if (k <= 0) return;
+      (go(from, to).army[NATIONS[n]!] ??= { regular: 0, elite: 0, leader: 0 })[as] += k; d[from]! += k; d[to]! -= k;
+    };
+    for (const m of known) if (m.side === side) move(m.from, m.to, m.army ? m.army[pile][n] ?? 0 : Infinity);
+    // If nobody fell or came in, and it all went from or to one place, then it can only have moved.
+    const lost = d.flatMap((x, r) => (x < 0 ? [r] : [])), got = d.flatMap((x, r) => (x > 0 ? [r] : []));
+    if (d.reduce((t, x) => t + x, 0) === 0 && (lost.length === 1 || got.length === 1) && a[({ reg: 'resR', eli: 'resE', ldr: 'resL' } as const)[pile]][n] === b[({ reg: 'resR', eli: 'resE', ldr: 'resL' } as const)[pile]][n]) for (const x of lost) for (const y of got) move(x, y);
+    d.forEach((x, r) => { if (x) ((x < 0 ? off : on)[r] ??= {})[n] = Object.assign((x < 0 ? off : on)[r]?.[n] ?? [0, 0, 0], { [f]: Math.abs(x) }) as [number, number, number]; });
+  });
+  for (let i = 0; i < CN; i++) if (a.chr[i]! >= 0 && b.chr[i]! >= 0 && a.chr[i] !== b.chr[i]) go(a.chr[i]!, b.chr[i]!).people.push(i);
+  const army = (c: Counts | undefined): Army => Object.fromEntries(Object.entries(c ?? {}).map(([n, [regular, elite, leader]]) => [NATIONS[+n]!, { regular, elite, leader }]));
+  const at = (r: number): Standing => ({ free: standing(b, FP, r), shadow: standing(b, SH, r), people: [...peopleAt(b, FP, r), ...peopleAt(b, SH, r)] });
+  const places = [...new Set([...Object.keys(off), ...Object.keys(on)].map(Number))].sort((x, y) => x - y), trips = [...moves.values()];
+  const inTrip = (r: number, i: number) => trips.some((m, k) => k > i && (m.from === r || m.to === r));
+  return [
+    ...places.map((r): Change => {
+      const notes: string[] = [], gone = Object.keys(off[r] ?? {}).map(Number);
+      if (gone.some((n) => off[r]![n]![1] > 0 && (on[r]?.[n]?.[0] ?? 0) > 0)) notes.push('An Elite that takes one hit becomes a Regular.');
+      if (gone.some((n) => NATS[FP].includes(n) && (b.deadR[n]! > a.deadR[n]! || b.deadE[n]! > a.deadE[n]! || b.deadL[n]! > a.deadL[n]!))) notes.push(`${me === FP ? 'Figures you lose' : 'Figures they lose'} are out of the game.`);
+      if (gone.some((n) => NATS[SH].includes(n) && (b.resR[n]! > a.resR[n]! || b.resE[n]! > a.resE[n]! || b.resL[n]! > a.resL[n]!))) notes.push(`${me === SH ? 'Your figures go' : 'Shadow figures go'} back beside the board and can be used again.`);
+      return { c: 'region', region: r, ...at(r), ...(off[r] ? { off: army(off[r]) } : {}), ...(on[r] ? { on: army(on[r]) } : {}), ...(notes.length ? { notes } : {}), ...(inTrip(r, -1) ? { later: true } : {}) };
+    }),
+    ...trips.map((m, i): Change => ({ c: 'move', ...m, after: [m.from, m.to].filter((r) => !inTrip(r, i)).map((region) => ({ region, ...at(region) })) })),
+  ];
+}
+/** What to do by hand to get from `a` to `b`. `known`: the moves that were made, to tell them from other changes. */
+export function changes(a: Game, b: Game, me: Side = FP, known: readonly Went[] = []): Change[] {
+  const out: Change[] = figures(a, b, known, me);
+  const say = (icon: Extract<Change, { c: 'say' }>['icon'], text: string, region?: number) => out.push({ c: 'say', icon, text, ...(region !== undefined ? { region } : {}) });
   // Figures are limited: when the last ones come in, a card may bring fewer than it says.
   for (let n = 0; n < N; n++) for (const [stock, board, one, many] of [['resR', 'reg', 'Regular', 'Regulars'], ['resE', 'eli', 'Elite', 'Elites'], ['resL', 'ldr', n === SAURON ? 'Nazgûl' : 'Leader', n === SAURON ? 'Nazgûl' : 'Leaders']] as const) {
     const total = (g: Game) => g[board].subarray(n * RN, (n + 1) * RN).reduce((t, k) => t + k, 0), more = total(b) - total(a);
@@ -210,7 +268,7 @@ export function changes(a: Game, b: Game, me: Side = FP): Change[] {
 
 // ---- news ----------------------------------------------------------------------------------------------------------
 /** `target`: the lowest of the dice that hits, if that means anything here. */
-export interface Item { side: Side | -1; text: string; dice?: number[]; target?: number; faces?: string[]; big?: boolean }
+export interface Item { side: Side | -1; text: string; dice?: number[]; target?: number; faces?: string[]; big?: boolean; about?: 'battle' | 'hunt' }
 export const tileText = (i: number): string => {
   const t = TILES[i]!;
   const worth = t.value === 'eye' ? 'an Eye' : t.value === 'die' ? 'a die roll of damage' : t.value < 0 ? `heals ${-t.value} Corruption` : t.value === 0 ? 'no damage' : `${t.value} damage`;
@@ -233,7 +291,7 @@ export function items(news: readonly News[], me: Side = FP): Item[] {
     case 'rolled': out.push({ side: x.side, text: x.side === me ? 'Your Action dice' : `${They} roll${s} ${them === SH ? 'its' : 'their'} Action dice`, faces: x.dice }); break;
     case 'dice': {
       const why = { battle: 'attack roll', reroll: 'Leader re-roll', combat_card: 'Combat card attack', hunt: x.q.side === me ? 'hunt the Fellowship' : 'hunts the Fellowship', hunt_reroll: x.q.side === me ? 'hunt again' : 'hunts again', tile: 'rolls for the tile', event: 'roll for the card' }[x.q.why];
-      out.push({ side: x.q.side, text: x.q.why === 'tile' ? 'A die for the tile' : `${name_(x.q.side)}: ${why}`, dice: x.dice, ...(x.target !== undefined ? { target: x.target } : {}) });
+      out.push({ side: x.q.side, text: x.q.why === 'tile' ? 'A die for the tile' : `${name_(x.q.side)}: ${why}`, dice: x.dice, ...(x.target !== undefined ? { target: x.target } : {}), ...(x.q.why === 'event' ? {} : { about: /hunt|tile/.test(x.q.why) ? 'hunt' as const : 'battle' as const }) });
       break;
     }
     case 'tally': out.push({ side: x.t.side, text: tallyText(x.t, x.t.side === me ? 'You score' : `${They} score${s}`) }); break;

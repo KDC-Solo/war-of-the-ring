@@ -26,6 +26,8 @@ export interface Marks {
   anywhere?: boolean;
   /** Whose moves the arrows are. */
   side?: 'free' | 'shadow';
+  /** The board as it stood then, if not as it stands now. */
+  view?: BoardView;
 }
 
 export type Army = Partial<Record<Nation, Figures>>;

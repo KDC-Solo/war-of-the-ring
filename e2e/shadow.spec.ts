@@ -25,7 +25,7 @@ async function toMyTurn(page: Page, dice: string[]) {
     if (at === 'roll') {
       if (await page.getByText('red Action').count()) { for (let k = 0; await page.locator('.slot').count(); k++) await page.locator('.face-keys').getByRole('button', { name: dice[k % dice.length]!, exact: true }).click(); await page.getByRole('button', { name: 'Use these' }).click(); }
       else await page.getByRole('button', { name: 'Roll for me' }).click();
-    } else if (at === 'rival-move') await go(page);
+    } else if (at === 'rival-move' || at === 'my-move') await go(page);
     else { const c = page.locator('.choices .btn').first(); if (await c.count()) await c.click(); else await page.locator('.panel-foot .btn').first().click(); }
   }
   throw new Error('It never became my turn');
@@ -93,7 +93,7 @@ test('tapping a place under "Change your board to match" points it out on the ma
   for (let i = 0; i < 80 && !(await place.count()); i++) {
     const at = await id(page);
     if (at === 'roll') await page.getByRole('button', { name: 'Roll for me' }).click();
-    else if (at === 'rival-move') await go(page);
+    else if (at === 'rival-move' || at === 'my-move') await go(page);
     else if (at === 'your-turn') {
       const aside = page.getByRole('button', { name: 'Set the die aside' });
       if (!(await aside.count())) await page.getByRole('group', { name: 'Your dice' }).getByRole('button').first().click();
@@ -101,7 +101,7 @@ test('tapping a place under "Change your board to match" points it out on the ma
       await go(page);
     } else { const c = page.locator('.choices .btn').first(); if (await c.count()) await c.click(); else await page.locator('.panel-foot .btn').first().click(); }
   }
-  const first = place.first(), name = await first.locator('b').innerText();
+  const first = place.first(), name = (await first.locator('b').evaluate((b) => b.lastChild!.textContent))!; // a move points at where it ends
   await first.click();
   await expect(first).toHaveAttribute('aria-pressed', 'true');
   const region = await page.locator('[data-spot]').getAttribute('data-spot');

@@ -83,6 +83,8 @@ export function App() {
   // Finding a region moves the view there, but leaves the setup marks alone.
   const shown: Marks | null = found ? { ...(marks ?? { regions: [] }), focus: [found, ...region(found).adjacent], key: `find-${found}` } : spot !== null ? { ...(marks ?? { regions: [] }), focus: [idOf(spot), ...region(idOf(spot)).adjacent], key: `spot-${spot}` } : past?.marks ?? marks;
 
+  // Your own move is shown on the board as it was before the answer to it.
+  const shownView = (play.table && shown?.view) || view;
   const me = play.table ? play.table.me : s.side === 'shadow' ? 1 : 0;
   return (
     <div className={`app${folded ? ' folded' : ''}`}>
@@ -96,7 +98,7 @@ export function App() {
         <button type="button" className="icon-btn" onClick={() => setSheet('menu')} aria-label="Menu"><Icon name="menu" /></button>
       </header>
       {newer && <button type="button" className="newer" onClick={() => location.reload()}>New version ready. <b>Update</b></button>}
-      <BoardMap state={view} marks={shown} spot={spot === null ? null : idOf(spot)} selected={selected} onSelect={select} textScale={text.scale}>
+      <BoardMap state={shownView} marks={shown} spot={spot === null ? null : idOf(spot)} selected={selected} onSelect={select} textScale={text.scale}>
         {past && <button type="button" className="past" onClick={() => setPast(null)}>{past.title}<Icon name="close" size={18} /></button>}
       </BoardMap>
       <aside className="panel" aria-label="Current step">
@@ -106,7 +108,7 @@ export function App() {
         {/* A game in progress comes first: it may have come from a file, on a device that never did the setup. */}
         {play.table ? <PlayFlow spot={spot} onSpot={(r) => { close(); setPast(null); setSpot(r === spot ? null : r); }} play={play} onMarks={setMarks} sitting={sitting} onGuide={setGuide} onLearn={setLesson} /> : s.stage === 'setup' ? <SetupFlow game={game} onMarks={setMarks} onLearn={setLesson} /> : <Begin onLearn={setLesson} side={s.side ?? 'free'} onStart={play.start} />}
       </aside>
-      {selected && <RegionCard id={selected} state={view} onClose={close} onGo={goTo} />}
+      {selected && <RegionCard id={selected} state={shownView} onClose={close} onGo={goTo} />}
       {sheet === 'find' && <FindSheet onClose={() => setSheet(null)} onPick={goTo} />}
       {sheet === 'undo' && play.table && <UndoSheet play={play} onClose={() => setSheet(null)} />}
       {sheet === 'history' && play.table && <HistorySheet me={play.table.me} history={play.table.history} onClose={() => setSheet(null)} onShow={(m, title) => { close(); setSpot(null); setPast({ marks: m, title }); setSheet(null); }} />}

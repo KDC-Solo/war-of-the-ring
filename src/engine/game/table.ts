@@ -7,7 +7,8 @@ import { problem, usedAs, type Act, type Choice } from './actions';
 import { chance, type Ask, type Pick } from './ask';
 import { SKILLS, STYLES, bot, preview, type Player, type Skill } from './bot';
 import { FP, SH, other, type Side } from './board';
-import { FACE_NAME, changes, describeChoice, items, reason, stepText, type Change, type Item } from './describe';
+import { FACE_NAME, changes, describeChoice, items, movesOf, reason, stepText, type Change, type Item } from './describe';
+import { outcome, type Deed, type Outcome } from './outcome';
 import { combatFits, watch, type Battle, type Tally } from './battle';
 import { CARDS, CREBAIN, pileOf } from './cardlist';
 import { cardProblem } from './cards';
@@ -36,6 +37,8 @@ export interface Story {
   /** Who acted, or -1 for what happens between the actions. */
   side: 0 | 1 | -1;
   title: string; lines: string[]; why?: string;
+  /** What it came to. */
+  result?: Outcome;
   /** Dice, cards and choices along the way, and what changed on the board. */
   items: Item[]; changes: Change[];
   regions: number[]; arrows: [number, number][];
@@ -53,6 +56,8 @@ export interface Save {
   know?: number[];
   /** Cards of each deck the person would rather not tell. */
   skip?: [number, number];
+  /** The person's last action of the turn before this one, until they answer something again. */
+  own?: { choice: Choice; before: Packed; from: Packed; to: Packed; news: News[] };
   /** The history of turns too old to be taken back. */
   past?: Story[];
 }
@@ -153,6 +158,9 @@ export class Table {
   private doing: Choice | null = null;
   /** The position when that action began, to say what it was for. */
   from: Game | null = null;
+  /** The person's action that just ended, if nothing was asked since. `before`: how the board on the table stood.
+   *  `cut`: how much of the news belongs to it. */
+  own: (Deed & { before: Game; cut: number }) | null = null;
   private hidden = -1;
   /** Cards shown with the last answer: a price asked next is paid with them. */
   private paid: number[] = [];
@@ -174,11 +182,19 @@ export class Table {
     for (const s of steps ?? []) this.say(s);
     if (know) this.tell(this.fitting(know));
     if (skip) save.skip = skip;
+    // It is not among the answers of this turn, so it has to come from the save.
+    const o = save.own, [before, from, to] = o ? [o.before, o.from, o.to].map(unpackGame) : [];
+    if (o && before && from && to) this.own = { side: this.me, choice: o.choice, before, from, to, news: o.news, ended: true, cut: 0 };
     if (back && game) { this.before = game; save.back = back; }
   }
   static start(seed: number, skill: Skill, me: Side = FP): Table { return new Table({ v: 1, seed, turns: [], skill, me }); }
   /** How the app plays the Free Peoples in this game. */
   get style(): (typeof STYLES)[number] { return STYLES[(this.save.seed >>> 3) % STYLES.length]!; }
+
+  /** The app's action in progress or just finished, with all that happened in it. */
+  get deed(): Deed | null {
+    return this.doing && this.from ? { side: this.them, choice: this.doing, from: this.from, to: this.g, news: this.page.news, ended: !!this.now.done } : null;
+  }
 
   // ---- the person's own cards, as far as they care to tell ----
   /** The cards in hand the person has told the app about. The app's own player never looks at them. */
@@ -217,7 +233,7 @@ export class Table {
       const i = hands[me].findIndex((c) => pileOf(c) === p && !this.told.includes(c));
       if (i >= 0) piles[me][p].unshift(...hands[me].splice(i, 1));
     };
-    for (const g of new Set([this.g, this.before, this.page.from])) shift(g.piles, g.hands);
+    for (const g of new Set([this.g, this.before, this.page.from, ...(this.from ? [this.from] : []), ...(this.own ? [this.own.before, this.own.from, this.own.to] : [])])) shift(g.piles, g.hands);
     if (this.save.back) { const b = this.save.back.game as unknown as Pick_<Game>; shift(b.piles, b.hands); }
   }
   /** What an answer on record said about the hand. */
@@ -241,7 +257,7 @@ export class Table {
     if (!g) throw new Error('This saved game does not fit this version.');
     this.begin(g, t.shown, t.known);
     const log = t.log.splice(0);
-    t.story = [];
+    t.story = []; this.own = null;
     this.go(log);
   }
   /** Everything that has happened, oldest first, with the action still on the table at the end. */
@@ -252,14 +268,15 @@ export class Table {
   /** The page being written, as it reads so far. Null while it is empty. */
   private written(): Story | null {
     const { side, choice, from, news } = this.page, begun = !!this.turns[this.turns.length - 1]!.story?.length;
-    const told = choice && describeChoice(side as 0 | 1, choice), done = changes(from, this.g, this.me), heard = items(news.filter((n) => n.n !== 'turn'), this.me);
+    const told = choice && describeChoice(side as 0 | 1, choice), done = changes(from, this.g, this.me, movesOf(choice, news)), heard = items(news.filter((n) => n.n !== 'turn'), this.me);
     if (!told && !done.length && !heard.length) return null;
+    const result = choice && side !== -1 ? outcome({ side, choice, from, to: this.g, news, ended: !!this.now.done }, this.me) : null;
     const why = side === this.them ? reason(from, this.g, this.them, this.me) : null;
     // Two steps of one nation would read the same, so say which step it was.
     const step = choice?.do === 'die' && choice.act.a === 'diplomacy' ? done.find((c) => c.c === 'say' && c.track) : undefined;
     const lines = step?.c === 'say' && step.track ? [stepText(step.track)] : told?.lines ?? [];
     return {
-      turn: this.g.turn, side, title: told?.title ?? (begun ? 'The turn ends' : 'The turn begins'), lines, ...(why ? { why } : {}),
+      turn: this.g.turn, side, title: told?.title ?? (begun ? 'The turn ends' : 'The turn begins'), lines, ...(why ? { why } : {}), ...(result ? { result } : {}),
       items: heard, changes: done, regions: told ? [...new Set([...told.from, ...told.to])] : [], arrows: told?.arrows ?? [],
     };
   }
@@ -284,6 +301,10 @@ export class Table {
   private go(replay: Entry[] = []): void {
     for (;;) {
       const s = this.now, q = s.done ? null : s.value;
+      // The person's action is over when the rules ask for the next one, or end the turn. Setting a die aside or using a Ring is not worth a page.
+      const { side, choice, from, news } = this.page;
+      if ((!q || (q.type === 'pick' && q.why === 'action')) && !this.own && side === this.me && choice?.do === 'die' && choice.act.a !== 'skip')
+        this.own = { side, choice, from, to: clone(this.g), news: [...news], ended: !q, before: this.before, cut: this.news.length };
       // The app's action is over as soon as the rules ask for the next one, or end the turn.
       if (this.doing && (!q || (q.type === 'pick' && q.why === 'action'))) {
         const e = replay.shift();
@@ -298,6 +319,7 @@ export class Table {
         if (this.page.choice || this.page.news.length || changes(this.page.from, this.g, this.me).length) this.turnPage(-1, null);
         if (this.g.winner >= 0) { this.stop = { type: 'over' }; return; }
         this.turns.push({ start: packGame(this.g), shown: [...this.shown], ...(this.told.length ? { known: [...this.told] } : {}), log: [], story: [] });
+        if (this.own) { const { choice, before, from, to, news } = this.own; this.save.own = { choice, before: packGame(before), from: packGame(from), to: packGame(to), news: [...news] }; }
         const kept = this.news;
         this.begin(this.g, this.shown, this.told);
         // Anything told after the last stop still has to be shown.
@@ -319,7 +341,7 @@ export class Table {
   }
   private luck: unknown = null;
 
-  private settled(): void { this.before = clone(this.g); this.news = []; delete this.save.back; }
+  private settled(): void { this.before = clone(this.g); this.news = []; this.own = null; delete this.save.back; delete this.save.own; }
   /** `said`: what the person just said about their hand. It is known already, and only has to be written down. */
   private take(q: Ask, e: Entry, said: Step[] = []): void {
     if (e.h) this.settled();
@@ -440,7 +462,7 @@ export class Table {
       if (this.turns.length === 1) { log.length = 0; break; }
       this.turns.pop();
     }
-    this.steps = []; delete this.save.steps; delete this.save.know;
+    this.steps = []; delete this.save.steps; delete this.save.know; delete this.save.own;
     this.restore();
     // A count that was put right stays right.
     for (const s of said) if ('fix' in s && this.canRecount(...s.fix)) this.say(s);

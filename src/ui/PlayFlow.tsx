@@ -10,9 +10,11 @@ import { advanceProblem, combatFits, combatProblem, type Battle, type Loss } fro
 import { ADJ, FP, MINAS_TIRITH, SH, at, regionName, type Side } from '../engine/game/board';
 import { BALROG, CARDS, COMBAT, DENETHORS_FOLLY, pileOf } from '../engine/game/cardlist';
 import { cardProblem, customProblem, travelReach, type Host, type Travel } from '../engine/game/cards';
-import { FACE_NAME, changes, describeChoice, idOf, items, nationName, reason, tileText, who, type Army, type Change, type Item } from '../engine/game/describe';
+import { FACE_NAME, changes, describeChoice, idOf, items, movesOf, nationName, reason, tileText, who, yours, type Army, type Change, type Item } from '../engine/game/describe';
 import { CHARACTERS, DIE, IN_FELLOWSHIP, armyAt, copyStack, emptyStack, onTable, stackUnits, victoryPoints, type Face, type Game, type Stack } from '../engine/game/state';
+import { outcome, type Deed, type Outcome } from '../engine/game/outcome';
 import type { Stop, Table } from '../engine/game/table';
+import { boardView } from './boardView';
 import { ActionPanel, type PanelProps } from './ActionPanel';
 import { ArmyEditor } from './ArmyEditor';
 import { ArmyRow } from './ArmyRow';
@@ -62,10 +64,29 @@ export function NewsList({ list }: { list: Item[] }) {
     </ul>
   );
 }
-const Figs = ({ army }: { army: Army }) => <>{(Object.entries(army) as [Nation, Figures][]).map(([n, f]) => <ArmyRow key={n} nation={n} f={f} words={false} />)}</>;
+const Figs = ({ army, words = false }: { army: Army; words?: boolean }) => <>{(Object.entries(army) as [Nation, Figures][]).map(([n, f]) => <ArmyRow key={n} nation={n} f={f} words={words} named={words} />)}</>;
 const Standing = ({ free, shadow, people }: { free: Army; shadow: Army; people: number[] }) => (
   <span className="todo-figs"><Figs army={free} /><Figs army={shadow} />{people.length > 0 && <span className="fig-words">{people.map(who).join(', ')}</span>}
     {!Object.keys(free).length && !Object.keys(shadow).length && !people.length && <span className="hint">empty</span>}</span>
+);
+/** One thing to do with your hands. */
+const Do = ({ what, off, army, people = [] }: { what: string; off?: boolean; army: Army; people?: number[] }) => (
+  <span className="by-hand"><em className={off ? 'away' : ''}>{what}</em><Figs army={army} words />{people.length > 0 && <span className="fig-words">{people.map(who).join(', ')}</span>}</span>
+);
+function Region({ x }: { x: Extract<Change, { c: 'region' }> }) {
+  return (
+    <><b>{regionName(x.region)}</b>
+      {x.was && <span className="todo-was"><small>Before</small><Standing {...x.was} /></span>}
+      {x.off && <Do what="Take off" off army={x.off} />}
+      {x.on && <Do what="Put on" army={x.on} />}
+      {x.notes?.map((n) => <small key={n} className="hint">{n}</small>)}
+      {!x.later && <span className="todo-now">{(x.was || x.off || x.on) && <small>Now</small>}<Standing {...x} /></span>}</>
+  );
+}
+const Trip = ({ x }: { x: Extract<Change, { c: 'move' }> }) => (
+  <><Do what="Move" army={x.army} people={x.people} />
+    <b className="route">{regionName(x.from)}<Icon name="next" size={18} /><span className="sr-only"> to </span>{regionName(x.to)}</b>
+    {x.after.length > 0 && <span className="todo-after"><small>Now</small>{x.after.map((r) => <span key={r.region}><span>{regionName(r.region)}</span><Standing {...r} /></span>)}</span>}</>
 );
 const MARK: Record<Extract<Change, { c: 'say' }>['icon'], string> = {
   war: 'M4 4l13 13M20 4 7 17M15 19l4-4M9 19l-4-4', flag: 'M7 21V3h11l-3 4 3 4H7', ring: 'M12 5a7 7 0 1 1 0 14 7 7 0 0 1 0-14Z', person: 'M12 4a3 3 0 1 1 0 6 3 3 0 0 1 0-6ZM6 20c0-5 2-7.5 6-7.5s6 2.5 6 7.5', card: 'M6 3h12v18H6Z',
@@ -87,13 +108,7 @@ export function Board({ list, title, spot, onSpot }: { list: Change[]; title: st
       <ul>
         {list.map((x, i) => x.c === 'say'
           ? <li key={i}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={MARK[x.icon]} /></svg>{x.track ? <><span className="todo-text">{x.text} <small className="hint">On the counter: {COUNTER[NATIONS[x.track.nation]!]}.</small></span><StepPicture step={x.track} /></> : x.region === undefined ? <span>{x.text}</span> : <Place r={x.region} {...{ spot, onSpot }}>{x.text}</Place>}</li>
-          : (
-            <li key={i} className="todo-region">
-              <Place r={x.region} {...{ spot, onSpot }}><b>{regionName(x.region)}</b>
-              {x.was && <span className="todo-was"><small>Before</small><Standing {...x.was} /></span>}
-              <span className="todo-now">{x.was && <small>Now</small>}<Standing {...x} /></span></Place>
-            </li>
-          ))}
+          : <li key={i} className="todo-region"><Place r={x.c === 'move' ? x.to : x.region} {...{ spot, onSpot }}>{x.c === 'move' ? <Trip x={x} /> : <Region x={x} />}</Place></li>)}
       </ul>
     </section>
   );
@@ -101,30 +116,82 @@ export function Board({ list, title, spot, onSpot }: { list: Change[]; title: st
 
 const Undone = ({ same }: { same: boolean }) => <p className="undone" role="status">{same ? 'You took back a step. Your board already matches.' : 'You took back a step. Check these places on your board.'}</p>;
 
+// ---- what a move came to ----------------------------------------------------------------------------------------------
+/** The first thing to read after a move. */
+export const Result = ({ side, result, why }: { side: Side; result: Outcome | null | undefined; why?: string | null | undefined }) =>
+  !result ? (why ? <p className="why">{why}</p> : null) : (
+    <div className={`result ${sideCls(side)}`} data-testid="result"><strong>{result.title}</strong>{result.lines.map((l) => <span key={l}>{l}</span>)}{why && <i>{why}</i>}</div>
+  );
+/** Who did what, with which die. */
+function Headline({ deed, me, small }: { deed: Deed; me: Side; small?: boolean }) {
+  const { side, choice } = deed, mine = side === me, told = describeChoice(side, choice), act = choice.do === 'die' ? choice.act.a : null, they = side === SH ? 'The Shadow' : 'The Free Peoples', s = mine || side === FP ? '' : 's';
+  // These are all in the list of changes, figure by figure.
+  const listed = act === 'march' || act === 'minions' || act === 'recruit';
+  const Title = small ? 'p' : 'h1';
+  return (
+    <div className={`headline ${sideCls(side)}`}>
+      <p className="kicker">{mine ? 'You' : they}{choice.do === 'pass' ? '' : act === 'card' ? ` play${s} an Event card` : choice.do === 'die' ? ` use${s} a die` : ''}</p>
+      <Title className="with-die headline-title">{choice.do === 'die' && <DieFace face={choice.die} side={sideCls(side)} size={38} />}<span>{mine ? yours(told.title) : told.title}</span></Title>
+      {(!listed || small) && told.lines.map((l) => <p key={l}>{l}</p>)}
+    </div>
+  );
+}
+/** The dice and cards behind it. */
+export function HowItWent({ list }: { list: Item[] }) {
+  if (!list.length) return null;
+  const title = list.some((x) => x.about === 'battle') ? 'How the battle went' : list.some((x) => x.about === 'hunt') ? 'How the Hunt went' : null;
+  return <section className="how">{title && <h2>{title}</h2>}<NewsList list={list} /></section>;
+}
+/** First your own move, then the answer to it. */
+const Steps = ({ me, at, onGo }: { me: Side; at: 1 | 2; onGo: (n: 1 | 2) => void }) => (
+  <div className="two-steps" role="group" aria-label="Whose move">
+    <button type="button" className={sideCls(me)} aria-pressed={at === 1} onClick={() => onGo(1)}>{at === 2 ? <Icon name="check" size={16} /> : <b>1</b>}Your move</button>
+    <button type="button" className={sideCls(me === FP ? SH : FP)} aria-pressed={at === 2} onClick={() => onGo(2)}><b>2</b>{me === FP ? 'The Shadow’s move' : 'Their move'}</button>
+  </div>
+);
+/** Where the armies of this action went, for the arrows. */
+function track(deed: Deed): { lit: number[]; arrows: [string, string][] } {
+  const told = describeChoice(deed.side, deed.choice), pairs = [...told.arrows, ...movesOf(deed.choice, deed.news).flatMap((m): [number, number][] => (m.side === deed.side ? [[m.from, m.to]] : []))];
+  const arrows = [...new Map(pairs.map(([a, b]) => [`${a}>${b}`, [idOf(a), idOf(b)] as [string, string]])).values()];
+  return { lit: [...told.from, ...told.to, ...pairs.flat()], arrows };
+}
+const placesOf = (list: Change[]) => list.flatMap((x) => (x.c === 'region' ? [x.region] : x.c === 'move' ? [x.from, x.to] : []));
+
 // ---- the panel --------------------------------------------------------------------------------------------------------
 export function PlayFlow({ play, onMarks, sitting, onGuide, onLearn, spot, onSpot }: Spotting & { onLearn: (page: string) => void; play: Play; onMarks: (m: Marks | null) => void; sitting: Sitting; onGuide: (chapter: string) => void }) {
-  const t = play.table!, { beat } = play;
-  const news = useMemo(() => items(t.news, t.me), [t, beat]);
-  const { back } = t.save;
-  const board = useMemo((): Change[] => [...changes(t.before, t.g, t.me), ...(back?.cards ?? []).map((c): Change => ({ c: 'say', icon: 'card', text: `Take ${CARDS[t.me][c]!.name} back into your hand.` }))], [t, beat]);
+  const t = play.table!, { beat } = play, s = t.stop, { back } = t.save, { deed } = t;
+  // Your own move comes first, on a page of its own. After an undo there is only the board to put right.
+  const own = back || s.type === 'over' ? null : t.own, [read, setRead] = useState<typeof own>(null), first = own !== null && read !== own;
+  const { heard, news, board } = useMemo(() => {
+    const fresh = t.news.slice(own?.cut ?? 0), k = fresh.findLastIndex((n) => n.n === 'choice' && n.side === t.them);
+    return {
+      // What happened before the app's action, and in it.
+      heard: items(k < 0 ? [] : fresh.slice(0, k), t.me), news: items(fresh.slice(k + 1), t.me),
+      board: [...changes(own?.to ?? t.before, t.g, t.me, movesOf(deed?.choice ?? null, deed?.news ?? t.news)), ...(back?.cards ?? []).map((c): Change => ({ c: 'say', icon: 'card', text: `Take ${CARDS[t.me][c]!.name} back into your hand.` }))],
+    };
+  }, [t, beat, own]);
   const [page, setPage] = useState<Page | null>(null);
   const hand = t.g.hands[t.me].length > 0 && <CardsButton t={t} onOpen={() => setPage('list')} />;
   const props: PanelProps = { t, beat, onAnswer: play.answer, onMarks, hand };
   const ask = sitting.asks && <AskCards t={t} onOpen={setPage} onSkip={play.skipCards} />;
   useEffect(() => () => onMarks(null), [onMarks]);
-  const s = t.stop;
   // After the Shadow's move the board is matched there, so this is about your own.
   const topic = TOPIC[s.type === 'pick' ? s.q.why : s.type === 'dice' ? (s.q.type === 'action_dice' ? 'action_dice' : s.q.why) : s.type];
   const reminder = topic && <Reminder key={topic} me={t.me} topic={topic} sitting={sitting} onGuide={onGuide} onLearn={onLearn} />;
-  const recap = <>{news.length > 0 && <NewsList list={news} />}{back && <Undone same={!board.length} />}<Board list={board} title={back ? 'Put your board back to this' : 'Your board now'} {...{ spot, onSpot }} />{ask}</>;
+  const steps = own && deed && <Steps me={t.me} at={first ? 1 : 2} onGo={(n) => setRead(n === 1 ? null : own)} />;
+  const recap = <>{steps}{heard.length > 0 && <NewsList list={heard} />}{deed && <Headline deed={deed} me={t.me} small />}{news.length > 0 && <NewsList list={news} />}{back && <Undone same={!board.length} />}<Board list={board} title={back ? 'Put your board back to this' : 'Your board now'} {...{ spot, onSpot }} />{ask}</>;
+  // Cards drawn with your own move are asked about there, those of the next turn are not.
+  const drew = own && own.to.piles[t.me].every((p, k) => p.length === t.g.piles[t.me][k]!.length);
+  const g = first ? own.to : t.g;
   return (
     <>
       {page !== null && <MyCards t={t} page={page} onPage={setPage} onTell={play.tell} onCount={play.recount} onClose={() => setPage(null)} />}
-      <Score g={t.g} me={t.me} />
-      <FellowshipRow g={t.g} me={t.me} />
-      <NationsRow g={t.g} />
+      <Score g={g} me={t.me} />
+      <FellowshipRow g={g} me={t.me} />
+      <NationsRow g={g} />
       {play.trouble && <p className="warn" role="alert">{play.trouble}</p>}
-      {s.type === 'rival' ? <RivalMove key={beat} {...props} stop={s} news={news} board={board} ask={ask} {...{ spot, onSpot }} reminder={reminder} />
+      {first ? <MyMove key={`own-${beat}`} {...{ t, own, steps, onMarks, spot, onSpot }} ask={drew && ask} onNext={() => setRead(own)} />
+        : s.type === 'rival' ? <RivalMove key={beat} {...props} deed={deed!} onBack={own ? () => setRead(null) : undefined} {...{ steps, heard, board, ask, spot, onSpot, reminder }} />
         : s.type === 'dice' ? <RollPanel key={beat} {...props} stop={s} onRoll={play.roll} recap={recap} reminder={reminder} />
           : s.type === 'over' ? <Over key={beat} t={t} onMarks={onMarks} recap={recap} onNew={play.end} />
             : s.q.why === 'action' ? <ActionPanel {...props} news={recap} reminder={reminder} />
@@ -133,28 +200,48 @@ export function PlayFlow({ play, onMarks, sitting, onGuide, onLearn, spot, onSpo
   );
 }
 
-function RivalMove({ t, beat, onAnswer, onMarks, hand, ask, stop, news, board, reminder, spot, onSpot }: PanelProps & Spotting & { ask: ReactNode; stop: Extract<Stop, { type: 'rival' }>; news: Item[]; board: Change[]; reminder: ReactNode }) {
-  const them = t.them, theirs = sideCls(them), told = describeChoice(them, stop.act), why = t.from ? reason(t.from, t.g, them, t.me) : null;
-  const touched = board.flatMap((x) => (x.c === 'region' ? [x.region] : []));
+function MyMove({ t, own, steps, ask, onNext, onMarks, spot, onSpot }: Spotting & { t: Table; own: NonNullable<Table['own']>; steps: ReactNode; ask: ReactNode; onNext: () => void; onMarks: (m: Marks) => void }) {
+  const { me } = t, { board, went } = useMemo(() => ({ board: changes(own.before, own.to, me, movesOf(own.choice, own.news)), went: items(own.news, me) }), [own]);
   useLayoutEffect(() => {
-    const lit = [...new Set([...told.from, ...told.to, ...(told.arrows.length ? [] : touched)])];
-    onMarks({ regions: lit.map(idOf), side: theirs, arrows: told.arrows.map(([a, b]) => [idOf(a), idOf(b)]), key: `rival-${beat}` });
+    const { lit, arrows } = track(own);
+    onMarks({ regions: [...new Set([...lit, ...(arrows.length ? [] : placesOf(board))])].map(idOf), side: sideCls(me), arrows, key: 'my-move', view: boardView(own.to) });
+  }, [own]);
+  return (
+    <>
+      <div className="panel-body" data-testid="my-move">
+        {steps}
+        <Headline deed={own} me={me} />
+        <Result side={me} result={outcome(own, me)} />
+        {board.length ? <Board list={board} title="Change your board to match" {...{ spot, onSpot }} /> : <p className="hint">Nothing else changes on your board.</p>}
+        {ask}
+        <HowItWent list={went} />
+      </div>
+      <footer className="panel-foot"><button type="button" className="btn primary" onClick={onNext}>{!t.deed ? (board.length ? 'Board matches, go on' : 'Go on') : me === FP ? 'Done. What does the Shadow do?' : 'Done. What do they do?'}</button></footer>
+    </>
+  );
+}
+
+function RivalMove({ t, beat, onAnswer, onMarks, hand, ask, deed, steps, heard, board, reminder, spot, onSpot, onBack }: PanelProps & Spotting & { onBack: (() => void) | undefined; deed: Deed; steps: ReactNode; heard: Item[]; ask: ReactNode; board: Change[]; reminder: ReactNode }) {
+  const them = t.them, why = reason(deed.from, t.g, them, t.me);
+  useLayoutEffect(() => {
+    const { lit, arrows } = track(deed);
+    onMarks({ regions: [...new Set([...lit, ...(arrows.length ? [] : placesOf(board))])].map(idOf), side: sideCls(them), arrows, key: `rival-${beat}` });
   }, [beat]);
   return (
     <>
-      <div className={`panel-body rival-move ${theirs}`} data-testid="rival-move">
-        <p className="kicker">{them === SH ? 'The Shadow' : 'The Free Peoples'}{stop.act.do === 'die' && (them === SH ? ' uses a die' : ' use a die')}</p>
-        <h1 className="with-die">{stop.act.do === 'die' && <DieFace face={stop.act.die} side={theirs} size={38} />}<span>{told.title}</span></h1>
-        {told.lines.map((l) => <p key={l}>{l}</p>)}
-        {why && <p className="why">{why}</p>}
-        <NewsList list={news} />
+      <div className="panel-body" data-testid="rival-move">
+        {steps}
+        {heard.length > 0 && <NewsList list={heard} />}
+        <Headline deed={deed} me={t.me} />
+        <Result side={them} result={outcome(deed, t.me)} why={why} />
         {t.save.back && <Undone same={!board.length} />}
         <Board list={board} title="Change your board to match" {...{ spot, onSpot }} />
         {ask}
+        <HowItWent list={items(deed.news, t.me)} />
         {hand}
         {reminder}
       </div>
-      <footer className="panel-foot"><button type="button" className="btn primary" onClick={() => onAnswer(null)}>{board.length ? 'Board matches, go on' : 'Go on'}</button></footer>
+      <footer className="panel-foot">{onBack && <button type="button" className="btn" onClick={onBack}>Back</button>}<button type="button" className="btn primary" onClick={() => onAnswer(null)}>{board.length ? 'Board matches, go on' : 'Go on'}</button></footer>
     </>
   );
 }

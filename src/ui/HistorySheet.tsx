@@ -7,7 +7,7 @@ import type { Story } from '../engine/game/table';
 import { region } from '../engine/regions';
 import type { Marks } from './BoardMap';
 import { Icon } from './icons';
-import { Board, NewsList } from './PlayFlow';
+import { Board, HowItWent, NewsList, Result } from './PlayFlow';
 import { Sheet } from './Sheet';
 
 const sideOf = (s: Story) => (s.side === FP ? 'free' : s.side === SH ? 'shadow' : 'plain');
@@ -19,6 +19,7 @@ export function HistorySheet({ me, history, onClose, onShow }: { me: Side; histo
   const WHO = names(me);
   const turns = [...new Set(history.map((s) => s.turn))].reverse();
   const story = open === null ? null : history[open]!;
+  const places = (story?.changes ?? []).flatMap((c) => (c.c === 'region' ? [c.region] : c.c === 'move' ? [c.from, c.to] : []));
   // Coming back from the details, the list is where it was.
   const at = useRef(0), list = useRef<HTMLDivElement>(null);
   useEffect(() => { if (open === null) list.current?.closest('.sheet-in')?.scrollTo({ top: at.current }); else list.current?.closest('.sheet-in')?.scrollTo({ top: 0 }); }, [open]);
@@ -32,12 +33,13 @@ export function HistorySheet({ me, history, onClose, onShow }: { me: Side; histo
             <p className="kicker">Turn {story.turn}{WHO[sideOf(story)] && `. ${WHO[sideOf(story)]}`}</p>
             <h2 className={sideOf(story)}>{story.title}</h2>
             {story.lines.map((l) => <p key={l}>{l}</p>)}
-            {story.why && <p className="why">{story.why}</p>}
-            <NewsList list={story.items} />
+            {story.side !== -1 && <Result side={story.side} result={story.result} why={story.why} />}
+            {story.side === -1 && <NewsList list={story.items} />}
             <Board list={story.changes} title="What changed" spot={null} onSpot={(r) => onShow({ regions: [idOf(r)], focus: [idOf(r), ...region(idOf(r)).adjacent], key: `story-${open}-${r}` }, `Turn ${story.turn}: ${region(idOf(r)).name}`)} />
-            {(story.regions.length > 0 || story.changes.some((c) => c.c === 'region')) && (
+            {story.side !== -1 && <HowItWent list={story.items} />}
+            {(story.regions.length > 0 || places.length > 0) && (
               <button type="button" className="btn with-icon" onClick={() => onShow({
-                regions: story.arrows.length ? story.regions.map(idOf) : [...new Set([...story.regions, ...story.changes.flatMap((c) => (c.c === 'region' ? [c.region] : []))])].map(idOf),
+                regions: story.arrows.length ? story.regions.map(idOf) : [...new Set([...story.regions, ...places])].map(idOf),
                 side: story.side === FP ? 'free' : 'shadow', arrows: story.arrows.map(([a, b]) => [idOf(a), idOf(b)]), key: `story-${open}`,
               }, `Turn ${story.turn}: ${story.title}`)}><Icon name="search" />Show it on the map</button>
             )}
