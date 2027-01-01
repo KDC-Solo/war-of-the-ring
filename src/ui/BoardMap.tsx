@@ -142,11 +142,13 @@ function Arrow({ from: [x0, y0], to: [x1, y1], scale }: { from: readonly number[
   const dx = x1! - x0!, dy = y1! - y0!, len = Math.hypot(dx, dy) || 1, bend = Math.min(26, len * 0.18);
   const cx = (x0! + x1!) / 2 - (dy / len) * bend, cy = (y0! + y1!) / 2 + (dx / len) * bend;
   // Leave room at both ends, so the arrow runs between the armies and does not cover them.
-  const ax = x1! - cx, ay = y1! - cy, al = Math.hypot(ax, ay) || 1, ux = ax / al, uy = ay / al, tip = Math.min(15 * scale, len * 0.3), h = 9 * scale;
+  const ax = x1! - cx, ay = y1! - cy, al = Math.hypot(ax, ay) || 1, ux = ax / al, uy = ay / al, tip = Math.min(13 * scale, len * 0.24);
+  // A long head with a notch behind: an even triangle seems to point three ways at once.
+  const h = Math.min(17 * scale, len * 0.42), w = h * 0.43, notch = h * 0.74;
   const ex = x1! - ux * tip, ey = y1! - uy * tip;
-  const head = `M${n1(ex)} ${n1(ey)}L${n1(ex - ux * h - uy * h * 0.6)} ${n1(ey - uy * h + ux * h * 0.6)}L${n1(ex - ux * h + uy * h * 0.6)} ${n1(ey - uy * h - ux * h * 0.6)}Z`;
+  const head = `M${n1(ex)} ${n1(ey)}L${n1(ex - ux * h - uy * w)} ${n1(ey - uy * h + ux * w)}L${n1(ex - ux * notch)} ${n1(ey - uy * notch)}L${n1(ex - ux * h + uy * w)} ${n1(ey - uy * h - ux * w)}Z`;
   const bx = cx - x0!, by = cy - y0!, bl = Math.hypot(bx, by) || 1, off = Math.min(15 * scale, len * 0.3);
-  const line = `M${n1(x0! + (bx / bl) * off)} ${n1(y0! + (by / bl) * off)}Q${n1(cx)} ${n1(cy)} ${n1(ex - ux * h * 0.8)} ${n1(ey - uy * h * 0.8)}`;
+  const line = `M${n1(x0! + (bx / bl) * off)} ${n1(y0! + (by / bl) * off)}Q${n1(cx)} ${n1(cy)} ${n1(ex - ux * notch * 0.9)} ${n1(ey - uy * notch * 0.9)}`;
   return <g><path className="arrow-back" d={line} strokeWidth={7 * scale} /><path className="arrow-line" d={line} strokeWidth={4 * scale} /><path className="arrow-head" d={head} strokeWidth={1.4 * scale} /></g>;
 }
 
