@@ -183,7 +183,14 @@ tbody tr { border-top: 1px solid var(--line); }
 /* The game in progress. */
 .score { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin: 0; padding: 10px 18px; background: var(--paper-2); border-bottom: 1px solid var(--line); font-size: 0.82rem; flex: none; }
 .score dt { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .score dt b { color: var(--ink); font-size: 0.95rem; } .score dd { margin: 0; }
-.ring-state { font-weight: 600; line-height: 1; } .score > div:last-child { grid-column: 1 / -1; display: flex; gap: 8px; align-items: baseline; }
+
+.fellow { flex: none; display: grid; grid-template-columns: 1.5fr 1fr 1fr; gap: 10px; min-height: 48px; padding: 5px 18px; border: 0; border-bottom: 1px solid var(--line); background: var(--paper-2); color: inherit; text-align: left; align-items: center; }
+.fellow span { display: flex; flex-direction: column; min-width: 0; } .fellow small { color: var(--ink-2); font-size: 0.76rem; } .fellow b { font-size: 0.88rem; line-height: 1.25; }
+.ftrack { display: grid; grid-template-columns: repeat(13, 1fr); gap: 2px; margin: 10px 0 8px; } .ftrack > span { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 4px 0; border-radius: 6px; background: var(--paper-2); color: var(--ink-2); font-size: 0.85rem; } .ftrack > .on { color: var(--ink); font-weight: 700; outline: 2px solid var(--next); }
+.ftrack i, .ftrack-key i { width: 14px; height: 14px; border-radius: 50%; } .ftrack .progress, .ftrack-key .progress { background: var(--free); } .ftrack .corrupt, .ftrack-key .corrupt { background: var(--shadow); }
+.ftrack-key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 0.88rem; } .ftrack-key span { display: flex; align-items: center; gap: 6px; }
+.fellow-facts { display: grid; grid-template-columns: max-content 1fr; gap: 10px 14px; margin: 14px 0 0; } .fellow-facts dt { color: var(--ink-2); font-size: 0.88rem; padding-top: 1px; } .fellow-facts dd { margin: 0; }
+.fellow-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .ring-count { display: flex; gap: 5px; height: 17px; } .ring-count .gold { stroke: #b8860f; } .ring-count .eye { stroke: var(--shadow); } .ring-count .gone { stroke: var(--line); }
 .bar { display: flex; gap: 2px; } .bar i { flex: 1; height: 7px; border-radius: 2px; background: var(--line); }
 .bar.ring .on { background: #b8860f; } .bar.shadow .on { background: var(--shadow); } .bar.free .on { background: var(--free); }
@@ -296,8 +303,8 @@ tbody tr { border-top: 1px solid var(--line); }
   .panel-body { padding: 8px 16px 16px; gap: 8px; }
   .panel-body h1 { font-size: 1.55rem; margin-top: -6px; }
   .dots { margin: -14px -4px -12px; }
-  .score { grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: 2px 12px; padding: 4px 16px 7px; font-size: 0.74rem; } .score > div:last-child { grid-column: auto / span 2; }
-  .folded .score { display: none; }
+  .score { grid-template-columns: repeat(auto-fit, minmax(6.4rem, 1fr)); gap: 2px 12px; padding: 4px 16px 7px; font-size: 0.74rem; }
+  .folded .score, .folded .fellow { display: none; }
   .region-card { left: 0; right: 0; bottom: 0; width: auto; max-height: 54dvh; border-radius: 14px 14px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   .sheet { margin: auto 0 0; border-radius: 14px 14px 0 0; } .sheet.lesson { width: 100vw; }
 }

@@ -65,9 +65,9 @@ test('starts the first turn, takes real dice, and moves the Fellowship', async (
   await useDie(page, 'Character');
   await page.getByRole('button', { name: 'Move the Fellowship' }).click();
   await go(page);
-  await expect(page.getByTestId('score')).toContainText('+1');
+  await expect(page.getByTestId('fellowship')).toContainText('+1');
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(page.getByTestId('score')).toContainText('+0');
+  await expect(page.getByTestId('fellowship')).toContainText('+0');
 });
 
 test('shows the Shadow’s move and what to change on the board, and survives a reload', async ({ page }) => {

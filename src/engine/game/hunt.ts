@@ -225,6 +225,12 @@ export function* huntRoll(g: Game): Rules {
   if (found > 0) yield* drawTile(g, found);
 }
 
+/** What the next move of the Fellowship faces: dice, the lowest hit, re-rolls, and the chance of being found. */
+export function nextHunt(g: Game): { dice: number; need: number; rerolls: number; chance: number } {
+  const dice = Math.min(5, g.huntSh), need = Math.max(2, 6 - g.huntFp - (onTable(g, SH, CREBAIN) ? 1 : 0)), rerolls = Math.min(dice, huntRerolls(g));
+  return { dice, need, rerolls, chance: 1 - ((need - 1) / 6) ** (dice + rerolls) };
+}
+
 /** Move the Fellowship one step, with the Hunt that follows. `byDie`: the die then joins the Hunt Box. */
 export function* moveFellowship(g: Game, byDie = true): Rules {
   const spent = byDie && !onTable(g, FP, LAST_BATTLE) ? 1 : 0;

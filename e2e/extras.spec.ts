@@ -156,6 +156,19 @@ test('the nations are always in view, and a tap shows the Political Track', asyn
   await expect(sheet).toHaveCount(0);
 });
 
+test('the Fellowship is always in view, and a tap tells more', async ({ page }) => {
+  const row = page.getByTestId('fellowship');
+  await play(page, async () => (await id(page)) === 'your-turn');
+  await expect(row).toContainText(/Fellowship, hidden.*Rivendell \+0.*Gandalf.*\d+% found/s);
+  await row.click();
+  const sheet = page.getByRole('dialog', { name: 'The Fellowship' });
+  await expect(sheet.getByRole('img', { name: 'Fellowship Track: Progress counter on 0, Hidden side up. Corruption counter on 0' })).toBeVisible();
+  await expect(sheet.getByText('10 more steps')).toBeVisible();
+  await expect(sheet.locator('.fellow-list li')).toHaveCount(7);
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toHaveCount(0);
+});
+
 test('after an undo it says which places to put back', async ({ page }) => {
   await play(page, async () => (await id(page)) === 'rival-move' && (await page.locator('.todo-region').count()) > 0);
   await expect(page.locator('.todo-region').first()).toContainText(/Before.*Now/s);

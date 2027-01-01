@@ -16,6 +16,7 @@ import { possibleCards, type Stop, type Table } from '../engine/game/table';
 import { ActionPanel, type PanelProps } from './ActionPanel';
 import { ArmyEditor } from './ArmyEditor';
 import { ArmyRow } from './ArmyRow';
+import { FellowshipRow } from './Fellowship';
 import { COUNTER, NationsRow, RingCount, StepPicture } from './pictures';
 import type { Marks } from './BoardMap';
 import { CardPicker } from './CardPicker';
@@ -42,7 +43,6 @@ export function Score({ g, me }: { g: Game; me: Side }) {
       <div><dt>{me === SH ? 'Your' : 'Shadow'} points <b>{vs}</b>/10</dt><dd>{bar(vs, 10, 'shadow', me === SH ? 'Your points' : 'Shadow points')}</dd></div>
       <div><dt>{me === SH ? 'Their' : 'Your'} points <b>{vf}</b>/4</dt><dd>{bar(vf, 4, 'free', me === SH ? 'Their points' : 'Your points')}</dd></div>
       <div><dt>{me === SH ? 'Your Elven Rings' : 'Elven Rings'} <b>{g.rings[me]}</b>{me === FP && '/3'}</dt><dd><RingCount mine={g.rings[FP]} theirs={g.rings[SH]} me={me} /></dd></div>
-      <div><dt>{g.mordor >= 0 ? <>In Mordor, step <b>{g.mordor}</b>/5</> : <>{regionName(g.region)} <b>+{g.progress}</b></>}</dt><dd className="ring-state">{g.hidden ? 'Hidden' : 'Revealed'}</dd></div>
     </dl>
   );
 }
@@ -116,6 +116,7 @@ export function PlayFlow({ play, onMarks, sitting, onGuide, onLearn, spot, onSpo
   return (
     <>
       <Score g={t.g} me={t.me} />
+      <FellowshipRow g={t.g} me={t.me} />
       <NationsRow g={t.g} />
       {play.trouble && <p className="warn" role="alert">{play.trouble}</p>}
       {s.type === 'rival' ? <RivalMove key={beat} {...props} stop={s} news={news} board={board} {...{ spot, onSpot }} reminder={reminder} />

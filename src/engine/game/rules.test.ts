@@ -3,7 +3,7 @@ import { choiceProblem, choices, perform, problem, usedAs, type Act, type Choice
 import { run, type Pick } from './ask';
 import { battle } from './battle';
 import { DWARVES, ELVES, FP, GONDOR, ISENGARD, NATS, NORTH, ORTHANC, ROHAN, SAURON, SH, at } from './board';
-import { GOLLUM, declare, drawTile, enterMordor, journeys, moveFellowship, reach } from './hunt';
+import { GOLLUM, declare, drawTile, enterMordor, journeys, moveFellowship, nextHunt, reach } from './hunt';
 import {
   ARAGORN, BOROMIR, DRAWN, GANDALF, GANDALF_WHITE, GIMLI, GONE, IN_FELLOWSHIP, IN_POOL, LEGOLAS, MERRY, MOUTH, PIPPIN, SARUMAN, STRIDER, WITCH_KING,
   armyAt, atWar, clone, emptyStack, isFree, newGame, random, stackUnits, unitsAt, victoryPoints, type Game,
@@ -296,5 +296,25 @@ describe('characters', () => {
     go(g, perform(g, SH, { a: 'voice', elites: false }));
     expect(before - g.resR[ISENGARD]!).toBe(3);
     expect(g.chr[BOROMIR]).toBe(IN_FELLOWSHIP);
+  });
+});
+
+describe('the chance of being found on the next move', () => {
+  it('counts dice, earlier moves and re-rolls as the Hunt does', () => {
+    const g = bare();
+    g.region = at('rivendell'); g.huntSh = 0;
+    expect(nextHunt(g).chance).toBe(0);
+    g.huntSh = 1;
+    expect(nextHunt(g)).toMatchObject({ dice: 1, need: 6, rerolls: 0 });
+    expect(nextHunt(g).chance).toBeCloseTo(1 / 6);
+    g.huntSh = 4; g.huntFp = 1;
+    expect(nextHunt(g).chance).toBeCloseTo(1 - (4 / 6) ** 4);
+    // Five dice at most, and a 1 never finds them.
+    g.huntSh = 7; g.huntFp = 6;
+    expect(nextHunt(g)).toMatchObject({ dice: 5, need: 2 });
+    // A Shadow army in the region: one die may be rolled again.
+    g.huntSh = 2; g.huntFp = 0; put(g, SAURON, 'rivendell', 1);
+    expect(nextHunt(g)).toMatchObject({ dice: 2, need: 6, rerolls: 1 });
+    expect(nextHunt(g).chance).toBeCloseTo(1 - (5 / 6) ** 3);
   });
 });
