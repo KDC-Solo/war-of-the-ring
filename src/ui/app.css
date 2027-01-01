@@ -108,6 +108,9 @@ a { color: inherit; }
 .track .c-progress { background: var(--free); } .track .c-corrupt { background: var(--shadow); top: calc(100% + 24px); }
 .rings { gap: 8px; }
 .politics { flex-direction: column; gap: 5px; }
+.pol-step { flex: none; display: flex; flex-direction: column; gap: 3px; }
+.pol-slot { display: grid; place-items: center; width: 62px; height: 30px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper-2); } .pol-slot small { font-size: 0.72rem; line-height: 1; }
+.pol-slot.war { background: color-mix(in srgb, var(--shadow) 30%, var(--paper)); border-color: var(--shadow); } .pol-slot .was { opacity: 0.3; display: grid; }
 .pol-box { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--paper-2); border-radius: 6px; }
 .pol-box.war { background: color-mix(in srgb, var(--shadow) 22%, var(--paper)); }
 .pol-name { font: 400 1rem/1 var(--title); }

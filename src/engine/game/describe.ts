@@ -58,7 +58,7 @@ export function describeAct(side: Side, act: Act): Told {
     case 'attack': return act.from === act.to
       ? t(`Battle at ${regionName(act.to)}`, [`${stackText(act.army)} ${side === SH ? 'attack' : 'fight'} ${side === SH ? 'the Stronghold' : 'the army around them'}.`], [act.to])
       : t(`Attacks ${regionName(act.to)}`, [`${stackText(act.army)} from ${regionName(act.from)}.`], [act.to], [act.from], [[act.from, act.to]]);
-    case 'diplomacy': return t(`${nationName(act.nation)}: a step towards war`);
+    case 'diplomacy': return t(`${nationName(act.nation)}: a step towards war`, ['Only its counter on the Political Track moves. Nothing changes on the map.']);
     case 'recruit': return t('Brings in new figures', act.list.map((x) => `${x.figure === 'leader' ? (x.nation === 6 ? 'A Nazgûl' : `A ${nationName(x.nation)} Leader`) : `${x.figure === 'elite' ? 'An' : 'A'} ${x.figure === 'elite' ? 'Elite' : 'Regular'} (${nationName(x.nation)})`} in ${regionName(x.region)}.`), act.list.map((x) => x.region));
     case 'minion': return t(`${who(act.who)} appears`, [`In ${regionName(act.region)}. One more Shadow die from next turn.`], [act.region]);
     case 'voice': return t('Saruman raises Isengard', [act.elites ? 'Two Regulars in Orthanc become Elites.' : 'One Regular in each Isengard settlement.']);
@@ -128,7 +128,9 @@ export function reason(from: Game, to: Game, side: Side = SH, me: Side = FP): st
 // ---- what to change on the board -------------------------------------------------------------------------------
 export type Change =
   | { c: 'region'; region: number; free: Army; shadow: Army; people: number[] }
-  | { c: 'say'; icon: 'war' | 'flag' | 'ring' | 'person' | 'card' | 'eye'; text: string; region?: number };
+  | { c: 'say'; icon: 'war' | 'flag' | 'ring' | 'person' | 'card' | 'eye'; text: string; region?: number; track?: TrackStep };
+/** A counter on the Political Track: its box before and after, 0 at the top and 3 At War. */
+export interface TrackStep { nation: number; from: number; to: number; active: boolean }
 
 const BOX = ['the top box', 'the second box', 'the third box', 'At War'];
 export function changes(a: Game, b: Game, me: Side = FP): Change[] {
@@ -149,7 +151,12 @@ export function changes(a: Game, b: Game, me: Side = FP): Change[] {
   for (const side of [SH, FP] as const) { const v = victoryPoints(b, side); if (v !== victoryPoints(a, side)) say('flag', `${side === SH ? 'Shadow' : 'Free Peoples'} victory points: ${v}.`); }
   for (let n = 0; n < N; n++) {
     const moved = a.pol[n] !== b.pol[n], woke = !a.act[n] && !!b.act[n];
-    if (moved || woke) say('war', `${nationName(n)}: ${[...(woke ? ['turn the counter to Active'] : []), ...(moved ? [b.pol[n] === 3 ? 'now At War' : `move the counter to ${BOX[b.pol[n]!]}`] : [])].join(', ')}.`);
+    if (!moved && !woke) continue;
+    const name = nationName(n).replace(/^The /, ''), from = a.pol[n]!, to = b.pol[n]!, lines: string[] = [];
+    if (woke) lines.push(`${moved ? 'Turn' : 'Political Track: turn'} the ${name} counter to its blue side, Active.`);
+    if (moved) lines.unshift(`Political Track: move the ${name} counter ${to > from ? 'down' : 'up'} to ${BOX[to]}.`);
+    if (moved && to === 3) lines.push('Its troops can now attack, enter other nations’ lands and be brought in with dice.');
+    out.push({ c: 'say', icon: 'war', text: lines.join(' '), track: { nation: n, from, to, active: !!b.act[n] } });
   }
   if (b.mordor >= 0) { if (a.mordor !== b.mordor) say('ring', a.mordor < 0 ? 'The Ring-bearers enter Mordor: put them on step 0 of the Mordor Track.' : `Mordor Track: step ${b.mordor}.`); }
   else {

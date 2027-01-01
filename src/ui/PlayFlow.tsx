@@ -16,6 +16,7 @@ import { possibleCards, type Stop, type Table } from '../engine/game/table';
 import { ActionPanel, type PanelProps } from './ActionPanel';
 import { ArmyEditor } from './ArmyEditor';
 import { ArmyRow } from './ArmyRow';
+import { StepPicture } from './pictures';
 import type { Marks } from './BoardMap';
 import { CardPicker } from './CardPicker';
 import { DieFace, Pips } from './dice';
@@ -79,7 +80,7 @@ export function Board({ list, title, spot, onSpot }: { list: Change[]; title: st
       <h2>{title}</h2>
       <ul>
         {list.map((x, i) => x.c === 'say'
-          ? <li key={i}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={MARK[x.icon]} /></svg>{x.region === undefined ? <span>{x.text}</span> : <Place r={x.region} {...{ spot, onSpot }}>{x.text}</Place>}</li>
+          ? <li key={i}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={MARK[x.icon]} /></svg>{x.track ? <><span className="todo-text">{x.text}</span><StepPicture step={x.track} /></> : x.region === undefined ? <span>{x.text}</span> : <Place r={x.region} {...{ spot, onSpot }}>{x.text}</Place>}</li>
           : (
             <li key={i} className="todo-region">
               <Place r={x.region} {...{ spot, onSpot }}><b>{regionName(x.region)}</b>

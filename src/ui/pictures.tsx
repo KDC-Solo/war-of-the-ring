@@ -1,6 +1,7 @@
 // Small drawings of the parts of the board that are not on the map.
 
 import { NATIONS, NATION_NAME } from '../engine/regions';
+import type { TrackStep } from '../engine/game/describe';
 import { START_POLITICS } from '../engine/setup';
 import { NationIcon } from './icons';
 
@@ -45,6 +46,21 @@ export const PoliticsPicture = () => (
     ))}
   </span>
 );
+
+/** One counter's step on the Political Track, top box first as on the board. */
+export const StepPicture = ({ step }: { step: TrackStep }) => {
+  const nation = NATIONS[step.nation]!;
+  return (
+    <span className="pol-step" role="img" aria-label={`${NATION_NAME[nation]}: ${BOXES[step.from]!.toLowerCase()}${step.to === step.from ? '' : ` to ${step.to === 3 ? 'At War' : BOXES[step.to]!.toLowerCase()}`}`}>
+      {BOXES.map((b, i) => (
+        <span key={b} className={`pol-slot${i === 3 ? ' war' : ''}`}>
+          {i === step.to ? <NationIcon nation={nation} size={16} /> : i === step.from ? <span className="was"><NationIcon nation={nation} size={16} /></span> : null}
+          {i === 3 && step.to !== 3 && <small>At War</small>}
+        </span>
+      ))}
+    </span>
+  );
+};
 
 export const DeckPicture = ({ side }: { side: 'free' | 'shadow' }) => (
   <span className="pic decks" role="img" aria-label="Your two decks: Character and Strategy">
