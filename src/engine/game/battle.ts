@@ -21,6 +21,21 @@ export interface Battle {
   round: number;
   terms: Terms;
 }
+/** How one side's hits in a round came about, to be told at the table. */
+export interface Tally {
+  side: Side;
+  /** When: the dice of the round, or a blow by a card before or after them. */
+  part: 'round' | 'card';
+  /** The lowest die that hits, on the roll and on the re-roll. */
+  target: number; retarget: number;
+  /** Why only a 6 hits, if that is so. */
+  wall: 'siege' | 'fort' | null;
+  /** Hits by where they came from; cards can also take some away. */
+  sum: { from: 'roll' | 'reroll' | Combat; n: number }[];
+}
+/** Someone watching a real battle hears each tally. The computer's trial battles are not watched. */
+export const watch: { tally: ((t: Tally) => void) | null } = { tally: null };
+
 /** Special terms set by an Event card. */
 export interface Terms {
   /** Rounds a siege battle lasts before Elites must be spent. */
@@ -206,6 +221,9 @@ function* playCombat(g: Game, b: Battle, side: Side, noNazgul: boolean, facing: 
 interface Line { roll: number; reroll: number; most: number; fewer: number; given: number; silenced: number[]; robbed: number[]; noReroll: boolean }
 const line = (): Line => ({ roll: 0, reroll: 0, most: 5, fewer: 0, given: 0, silenced: [], robbed: [], noReroll: false });
 
+/** A blow by a card, apart from the dice of the round. */
+const blow = (side: Side, card: Combat, target: number, n: number): void => watch.tally?.({ side, part: 'card', target, retarget: target, wall: null, sum: n ? [{ from: card, n }] : [] });
+
 type Outcome = 'on' | 'over' | 'withdrawn';
 function* fightRound(g: Game, b: Battle, noNazgul: boolean): Rules<Outcome> {
   const A = b.attacker, D = other(A);
@@ -257,6 +275,7 @@ function* fightRound(g: Game, b: Battle, noNazgul: boolean): Rules<Outcome> {
     const dice = c === 'Charge' ? stack(FP).eli.reduce((x, y) => x + y, 0) : c === 'Sudden Strike' ? lead(FP) : c === 'Durin’s Bane' ? 3 : 0;
     const target = c === 'Durin’s Bane' ? 4 : need(s);
     const hits = (yield* rollDice(s, Math.min(5, dice), 'combat_card')).filter((d) => d >= target).length;
+    if (dice > 0) blow(s, c!, target, hits);
     if (hits > 0 && !(yield* suffer(other(s), hits))) return 'over';
   }
 
@@ -289,6 +308,9 @@ function* fightRound(g: Game, b: Battle, noNazgul: boolean): Rules<Outcome> {
   // The Combat roll, then the Leaders' re-roll.
   const hits: [number, number] = [0, 0], misses: [number, number] = [0, 0], again: [number, number] = [0, 0];
   const strikes = (s: Side, d: number, bonus: number) => d === 6 || (d !== 1 && d + bonus >= need(s));
+  const sum: [Tally['sum'], Tally['sum']] = [[], []];
+  /** Count hits for a side, and where they came from. */
+  const score = (s: Side, from: Tally['sum'][number]['from'], n: number) => { if (n) sum[s].push({ from, n }); };
   let ones = 0;
   for (const s of [A, D]) {
     const n = Math.min(5, strength(stack(s), L[s].robbed), L[s].most);
@@ -296,24 +318,28 @@ function* fightRound(g: Game, b: Battle, noNazgul: boolean): Rules<Outcome> {
     const dice = yield* rollDice(s, count, 'battle');
     hits[s] += dice.filter((d) => strikes(s, d, L[s].roll)).length;
     misses[s] = count - hits[s];
+    score(s, 'roll', hits[s]);
     if (s === SH && free === 'Confusion') ones = dice.filter((d) => d === 1).length;
   }
   hits[FP] += ones; misses[SH] -= ones;
+  score(FP, 'Confusion', ones);
   if (free === 'Mighty Attack' && misses[FP] > 0) {
     const who = yield* pickAny(FP, 'hero', stack(FP).chars.filter((i) => isCompanion(i) && !L[FP].silenced.includes(i)), b);
-    if (who !== undefined) { L[FP].silenced.push(who); hits[FP]++; misses[FP]--; }
+    if (who !== undefined) { L[FP].silenced.push(who); hits[FP]++; misses[FP]--; score(FP, 'Mighty Attack', 1); }
   }
   if (free === 'Andúril') {
     const who = stack(FP).chars.find((i) => (i === STRIDER || i === ARAGORN) && !L[FP].silenced.includes(i));
-    if (who !== undefined && misses[FP] > 0) { const k = Math.min(misses[FP], who === ARAGORN ? 2 : 1); L[FP].silenced.push(who); hits[FP] += k; misses[FP] -= k; }
+    if (who !== undefined && misses[FP] > 0) { const k = Math.min(misses[FP], who === ARAGORN ? 2 : 1); L[FP].silenced.push(who); hits[FP] += k; misses[FP] -= k; score(FP, 'Andúril', k); }
   }
   if (dark === 'They are Terrible' && wraiths() >= 1) { L[SH].given++; L[SH].reroll++; }
   for (const s of [A, D]) if (!L[s].noReroll) {
     again[s] = (yield* rollDice(s, Math.min(5, lead(s), misses[s]), 'reroll')).filter((d) => strikes(s, d, L[s].reroll)).length;
+    score(s, 'reroll', again[s]);
   }
   const total: [number, number] = [hits[FP] + again[FP], hits[SH] + again[SH]];
-  if (total[FP] - ones > 0) total[FP] += free === 'No Quarter' ? 1 : free === 'Nameless Wood' ? 2 : 0;
-  if (dark === 'Mûmakil' && total[SH] > total[FP]) total[SH]++;
+  const more = total[FP] - ones > 0 ? (free === 'No Quarter' ? 1 : free === 'Nameless Wood' ? 2 : 0) : 0;
+  if (more) { total[FP] += more; score(FP, free!, more); }
+  if (dark === 'Mûmakil' && total[SH] > total[FP]) { total[SH]++; score(SH, dark, 1); }
 
   // Heroes fall, and hits are turned aside.
   for (const s of [D, A]) {
@@ -328,14 +354,15 @@ function* fightRound(g: Game, b: Battle, noNazgul: boolean): Rules<Outcome> {
     const enemy = stack(SH), minions = enemy.chars;
     if (free === 'Blade of Westernesse' && again[FP] > 0 && minions.length) {
       const who = yield* pick<{ character: number } | null>(FP, 'slay', [...minions.map((character) => ({ character })), null], b);
-      if (who) { total[FP]--; slayCharacter(SH, who.character); }
+      if (who) { total[FP]--; score(FP, 'Blade of Westernesse', -1); slayCharacter(SH, who.character); }
     }
     if (free === 'Fateful Strike' && again[FP] > 0) {
       const prey: { leader?: number; character?: number }[] = [...(again[FP] > 1 ? minions.map((character) => ({ character })) : []), ...(enemy.ldr[SAURON]! > 0 ? [{ leader: SAURON }] : [])];
       const who = yield* pickAny(FP, 'slay', prey, b);
       if (who?.character !== undefined) slayCharacter(SH, who.character); else if (who) slayLeader(SH, SAURON);
     }
-    if (free === 'Shield-wall' && total[SH] >= 2) total[SH]--;
+    if (free === 'Shield-wall' && total[SH] >= 2) { total[SH]--; score(SH, 'Shield-wall', -1); }
+    const before = total[SH];
     if (free === 'Heroic Death' && total[SH] > 0) {
       const mine = stack(FP);
       const who = yield* pick<{ leader?: number; character?: number } | null>(FP, 'heroic_death',
@@ -343,6 +370,11 @@ function* fightRound(g: Game, b: Battle, noNazgul: boolean): Rules<Outcome> {
       if (who?.leader !== undefined) { slayLeader(FP, who.leader); total[SH]--; }
       else if (who?.character !== undefined) { slayCharacter(FP, who.character); total[SH] = Math.max(0, total[SH] - CHARACTERS[who.character]!.level); }
     }
+    score(SH, 'Heroic Death', total[SH] - before);
+  }
+  if (watch.tally) for (const s of [A, D]) {
+    const lowest = (bonus: number) => [2, 3, 4, 5, 6].find((d) => strikes(s, d, bonus))!;
+    watch.tally({ side: s, part: 'round', target: lowest(L[s].roll), retarget: lowest(L[s].reroll), wall: need(s) < 6 ? null : b.kind === 'siege' ? 'siege' : 'fort', sum: sum[s] });
   }
   const standA = yield* suffer(A, total[D]);
   const standD = yield* suffer(D, total[A]);
@@ -351,12 +383,14 @@ function* fightRound(g: Game, b: Battle, noNazgul: boolean): Rules<Outcome> {
   // Afterwards, the last blows of the Shadow.
   let blows = 0;
   if (dark === 'We Come to Kill') blows = (yield* rollDice(SH, Math.min(5, stack(SH).eli.reduce((x, y) => x + y, 0)), 'combat_card')).filter((d) => d >= 5).length;
-  if (dark === 'Great Host' && stackUnits(stack(SH)) >= 2 * stackUnits(stack(FP))) blows = 1;
+  if (dark === 'We Come to Kill') blow(SH, dark, 5, blows);
+  if (dark === 'Great Host' && stackUnits(stack(SH)) >= 2 * stackUnits(stack(FP))) { blows = 1; blow(SH, dark, 7, 1); }
   if (dark === 'Onslaught') {
     const s = stack(SH), spare = Math.min(4, stackUnits(s) + s.eli.reduce((x, y) => x + y, 0) - 1);
     const k = yield* pick(SH, 'sacrifice', Array.from({ length: spare + 1 }, (_, i) => i), b);
     if (!(yield* suffer(SH, k))) return 'over';
     blows = (yield* rollDice(SH, k, 'combat_card')).filter((d) => d >= 4).length;
+    if (k > 0) blow(SH, dark, 4, blows);
   }
   return (yield* suffer(FP, blows)) ? 'on' : 'over';
 }

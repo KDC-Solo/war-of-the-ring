@@ -36,6 +36,7 @@ export function DieFace({ face, side, size = 40, label = true }: { face: Face; s
     </span>
   );
 }
-export const Pips = ({ dice, side }: { dice: readonly number[]; side: 'free' | 'shadow' }) => (
-  <span className="pips" role="img" aria-label={dice.join(', ')}>{dice.map((d, i) => <b key={i} className={`pip ${side}${d >= 5 ? ' high' : ''}`}>{d}</b>)}</span>
+/** `target`: dice this high are marked as hits. */
+export const Pips = ({ dice, side, target = 5 }: { dice: readonly number[]; side: 'free' | 'shadow'; target?: number }) => (
+  <span className="pips" role="img" aria-label={dice.join(', ')}>{dice.map((d, i) => <b key={i} className={`pip ${side}${d >= target ? ' high' : ''}`}>{d}</b>)}</span>
 );

@@ -3,6 +3,7 @@
 import { NATIONS, NATION_NAME, REGION_IDS, type Nation } from '../regions';
 import type { Figures } from '../setup';
 import type { Act, Choice } from './actions';
+import type { Tally } from './battle';
 import { FEATURES, MINDS, features, pack, type Feature } from './bot';
 import { FP, HOME, N, NATS, RN, SAURON, SH, VP, regionName, type Side } from './board';
 import { CARDS, addsTile, pileOf } from './cardlist';
@@ -208,12 +209,21 @@ export function changes(a: Game, b: Game, me: Side = FP): Change[] {
 }
 
 // ---- news ----------------------------------------------------------------------------------------------------------
-export interface Item { side: Side | -1; text: string; dice?: number[]; faces?: string[]; big?: boolean }
+/** `target`: the lowest of the dice that hits, if that means anything here. */
+export interface Item { side: Side | -1; text: string; dice?: number[]; target?: number; faces?: string[]; big?: boolean }
 export const tileText = (i: number): string => {
   const t = TILES[i]!;
   const worth = t.value === 'eye' ? 'an Eye' : t.value === 'die' ? 'a die roll of damage' : t.value < 0 ? `heals ${-t.value} Corruption` : t.value === 0 ? 'no damage' : `${t.value} damage`;
   return `${worth}${t.reveal ? ', reveals the Fellowship' : ''}${t.stop ? ', and it stays on its step' : ''}`;
 };
+/** "You score 3 hits: 2 from the roll (5 or more), 1 from No Quarter." */
+function tallyText(t: Tally, who_: string): string {
+  const total = t.sum.reduce((k, x) => k + x.n, 0), or = (d: number) => (d === 6 ? 'only a 6 hits' : `${d} or more hits`);
+  const wall = t.wall === 'siege' ? ', against a Stronghold' : t.wall === 'fort' ? ', in the first round against a City or fortification' : '';
+  const parts = t.sum.map(({ from, n }) => (n < 0 ? `less ${-n} for ${from}` : from === 'roll' ? `${n} from the roll (${or(t.target)}${wall})` : from === 'reroll' ? `${n} from the Leader re-roll${t.retarget === t.target ? '' : ` (${or(t.retarget)})`}` : `${n} from ${from}`));
+  if (!parts.length) return `${who_} no hits${t.part === 'round' ? `: ${or(t.target)}${wall}` : ''}.`;
+  return `${who_} ${total === 0 ? 'no hits' : count(total, 'hit')}: ${parts.join(', ')}.`;
+}
 export function items(news: readonly News[], me: Side = FP): Item[] {
   const out: Item[] = [], them = me === FP ? SH : FP, They = them === SH ? 'The Shadow' : 'The Free Peoples', s = them === SH ? 's' : '';
   const name_ = (side: Side) => (side === me ? 'You' : They);
@@ -223,9 +233,10 @@ export function items(news: readonly News[], me: Side = FP): Item[] {
     case 'rolled': out.push({ side: x.side, text: x.side === me ? 'Your Action dice' : `${They} roll${s} ${them === SH ? 'its' : 'their'} Action dice`, faces: x.dice }); break;
     case 'dice': {
       const why = { battle: 'attack roll', reroll: 'Leader re-roll', combat_card: 'Combat card attack', hunt: x.q.side === me ? 'hunt the Fellowship' : 'hunts the Fellowship', hunt_reroll: x.q.side === me ? 'hunt again' : 'hunts again', tile: 'rolls for the tile', event: 'roll for the card' }[x.q.why];
-      out.push({ side: x.q.side, text: x.q.why === 'tile' ? 'A die for the tile' : `${name_(x.q.side)}: ${why}`, dice: x.dice });
+      out.push({ side: x.q.side, text: x.q.why === 'tile' ? 'A die for the tile' : `${name_(x.q.side)}: ${why}`, dice: x.dice, ...(x.target !== undefined ? { target: x.target } : {}) });
       break;
     }
+    case 'tally': out.push({ side: x.t.side, text: tallyText(x.t, x.t.side === me ? 'You score' : `${They} score${s}`) }); break;
     case 'tile': out.push({ side: SH, text: `Hunt tile: ${tileText(x.tile)}` }); break;
     case 'companion': out.push({ side: SH, text: `The lot falls on ${who(x.who)}.` }); break;
     case 'stolen': out.push({ side: SH, text: me !== FP ? 'The Free Peoples lose a random Character card.'

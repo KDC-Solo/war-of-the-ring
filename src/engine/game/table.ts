@@ -8,8 +8,8 @@ import { chance, type Ask, type Pick } from './ask';
 import { SKILLS, STYLES, bot, preview, type Player, type Skill } from './bot';
 import { FP, SH, other, type Side } from './board';
 import { changes, describeChoice, items, reason, stepText, type Change, type Item } from './describe';
-import { combatFits, type Battle } from './battle';
-import { CARDS, pileOf } from './cardlist';
+import { combatFits, watch, type Battle, type Tally } from './battle';
+import { CARDS, CREBAIN, pileOf } from './cardlist';
 import { cardProblem } from './cards';
 import { HAND } from './hand';
 import { clone, newGame, type Game } from './state';
@@ -76,7 +76,9 @@ export type Stop =
 export type News =
   | { n: 'turn'; turn: number }
   | { n: 'choice'; side: 0 | 1; choice: Choice }
-  | { n: 'dice'; q: Extract<Ask, { type: 'dice' }>; dice: number[] }
+  /** `target`: the lowest die that hits, once it is known. */
+  | { n: 'dice'; q: Extract<Ask, { type: 'dice' }>; dice: number[]; target?: number }
+  | { n: 'tally'; t: Tally }
   | { n: 'rolled'; side: 0 | 1; dice: string[] }
   | { n: 'tile'; tile: number }
   | { n: 'companion'; who: number }
@@ -332,12 +334,26 @@ export class Table {
     if (q.type === 'pick' && q.why === 'action') { this.rival.begin!(this.g, q.side, a as Choice); this.adviser.begin!(this.g, q.side, a as Choice); this.doing = q.side === this.them ? (a as Choice) : null; this.from = this.doing ? clone(this.g) : null; }
     this.rival.heard!(q, a); this.adviser.heard!(q, a);
     this.log.push(said.length ? { ...e, steps: said } : e);
-    this.now = this.rules.next(a);
+    watch.tally = (x) => this.tallied(x);
+    try { this.now = this.rules.next(a); } finally { watch.tally = null; }
     this.told = this.told.filter((c) => this.g.hands[this.me].includes(c));
+  }
+  /** The hits of a round are known: tell them, and mark the dice that hit. */
+  private tallied(x: Tally): void {
+    for (const why of x.part === 'card' ? ['combat_card'] : ['battle', 'reroll']) {
+      const n = this.page.news.findLast((m) => m.n === 'dice' && m.q.why === why && m.q.side === x.side);
+      if (n?.n === 'dice' && n.target === undefined) n.target = why === 'reroll' ? x.retarget : x.target;
+    }
+    const n: News = { n: 'tally', t: x };
+    this.news.push(n); this.page.news.push(n);
   }
   private note(q: Ask, a: unknown): void {
     const say = (n: News): void => { this.news.push(n); this.page.news.push(n); };
-    if (q.type === 'dice') return say({ n: 'dice', q, dice: a as number[] });
+    if (q.type === 'dice') {
+      // A card of the Shadow may just have made this Hunt roll easier.
+      const crebain = q.why.startsWith('hunt') && this.page.news.some((m) => m.n === 'pick' && m.q.why === 'use_table_card' && m.q.about === CREBAIN && m.a === true);
+      return say({ n: 'dice', q, dice: a as number[], ...(q.why.startsWith('hunt') ? { target: Math.max(2, 6 - this.g.huntFp - (crebain ? 1 : 0)) } : {}) });
+    }
     if (q.type === 'action_dice') return say({ n: 'rolled', side: q.side, dice: a as string[] });
     if (q.type === 'blind') return say(q.why === 'tile' ? { n: 'tile', tile: a as number } : q.why === 'companion' ? { n: 'companion', who: a as number } : this.told.includes(a as number) ? { n: 'stolen', card: a as number } : { n: 'stolen', ...(this.told.some((c) => pileOf(c) === 0) ? { rest: true } : {}) });
     if (q.why === 'action') return say({ n: 'choice', side: q.side, choice: a as Choice });

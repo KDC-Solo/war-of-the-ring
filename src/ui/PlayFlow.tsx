@@ -55,7 +55,7 @@ export function NewsList({ list }: { list: Item[] }) {
       {list.map((x, i) => (
         <li key={i} className={x.side === -1 ? 'plain' : sideCls(x.side)}>
           <span>{x.text}</span>
-          {x.dice && <Pips dice={x.dice} side={x.side === FP ? 'free' : 'shadow'} />}
+          {x.dice && <Pips target={x.target ?? 7} dice={x.dice} side={x.side === FP ? 'free' : 'shadow'} />}
           {x.faces && <span className="face-row">{x.faces.map((f, k) => <DieFace key={k} face={f as Face} side={x.side === FP ? 'free' : 'shadow'} size={30} />)}</span>}
         </li>
       ))}

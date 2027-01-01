@@ -421,3 +421,33 @@ describe('the person’s own cards', () => {
     expect(seen).toBeGreaterThan(1000);
   }, 60000);
 });
+
+describe('the hits of a battle', () => {
+  it('are added up in words, and always match what the armies lose', () => {
+    let rounds = 0, cards = 0;
+    const luck = newGame(5);
+    for (const [seed, me] of [[61, FP], [62, FP], [63, SH], [64, SH]] as const) {
+      const t = new Table({ v: 1, seed, turns: [], me }, FAST);
+      for (let i = 0; i < 260 && t.stop.type !== 'over'; i++) {
+        const s = t.stop;
+        // The losses asked for have to be the total that was told.
+        if (s.type === 'pick' && s.q.why === 'casualty') {
+          const tally = t.news.findLast((n) => n.n === 'tally' && n.t.side !== me), about = s.q.about as { hits?: number };
+          const first = t.news.findLastIndex((n) => n.n === 'pick' && n.q.why === 'casualty') < (tally ? t.news.indexOf(tally) : -1);
+          if (tally?.n === 'tally' && first && about.hits !== undefined) { rounds++; expect(tally.t.sum.reduce((k, x) => k + x.n, 0)).toBeGreaterThanOrEqual(about.hits); }
+        }
+        for (const n of t.news) if (n.n === 'tally') {
+          if (n.t.sum.some((x) => x.from !== 'roll' && x.from !== 'reroll')) cards++;
+          const roll = t.news.find((m) => m.n === 'dice' && m.q.why === 'battle' && m.q.side === n.t.side && m.target === n.t.target);
+          if (n.t.part === 'round' && roll?.n === 'dice' && t.news.filter((m) => m.n === 'tally').length === 2) expect(roll.dice.filter((d) => d >= n.t.target).length).toBe(n.t.sum.find((x) => x.from === 'roll')?.n ?? 0);
+        }
+        if (me === FP && !(s.type === 'pick' && s.q.why === 'action')) person(t, luck);
+        else if (s.type === 'pick') {
+          const o = s.q.options as Choice[], fight = s.q.why === 'action' ? o.find((c) => c.do === 'die' && c.act.a === 'attack') ?? o.find((c) => c.do === 'die' && c.act.a === 'march') : undefined;
+          t.answer(fight ?? (s.q.why === 'combat_card' || s.q.why === 'next_card' ? -1 : quick(s.q, t.g)));
+        } else if (s.type === 'dice') t.rollForMe(); else t.answer(null);
+      }
+    }
+    expect(rounds).toBeGreaterThan(3); expect(cards).toBeGreaterThan(0);
+  }, 60000);
+});
