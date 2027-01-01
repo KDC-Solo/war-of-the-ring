@@ -93,7 +93,7 @@ export function Board({ list, title, spot, onSpot }: { list: Change[]; title: st
 }
 
 // ---- the panel --------------------------------------------------------------------------------------------------------
-export function PlayFlow({ play, onMarks, sitting, onGuide, spot, onSpot }: Spotting & { play: Play; onMarks: (m: Marks | null) => void; sitting: Sitting; onGuide: (chapter: string) => void }) {
+export function PlayFlow({ play, onMarks, sitting, onGuide, onLearn, spot, onSpot }: Spotting & { onLearn: (page: string) => void; play: Play; onMarks: (m: Marks | null) => void; sitting: Sitting; onGuide: (chapter: string) => void }) {
   const t = play.table!, { beat } = play;
   const news = useMemo(() => items(t.news, t.me), [t, beat]);
   const board = useMemo(() => changes(t.before, t.g, t.me), [t, beat]);
@@ -102,7 +102,7 @@ export function PlayFlow({ play, onMarks, sitting, onGuide, spot, onSpot }: Spot
   const s = t.stop;
   // After the Shadow's move the board is matched there, so this is about your own.
   const topic = TOPIC[s.type === 'pick' ? s.q.why : s.type === 'dice' ? (s.q.type === 'action_dice' ? 'action_dice' : s.q.why) : s.type];
-  const reminder = topic && <Reminder key={topic} me={t.me} topic={topic} sitting={sitting} onGuide={onGuide} />;
+  const reminder = topic && <Reminder key={topic} me={t.me} topic={topic} sitting={sitting} onGuide={onGuide} onLearn={onLearn} />;
   const recap = <>{news.length > 0 && <NewsList list={news} />}<Board list={board} title="Your board now" {...{ spot, onSpot }} /></>;
   return (
     <>
@@ -428,7 +428,7 @@ const SKILL_TEXT: [Skill, string, string][] = [
   ['normal', 'Normal', 'It makes some mistakes.'],
   ['hard', 'Hard', 'It plays as well as it can.'],
 ];
-export function Begin({ side, onStart }: { side: 'free' | 'shadow'; onStart: (skill: Skill, me: Side) => void }) {
+export function Begin({ side, onLearn, onStart }: { side: 'free' | 'shadow'; onLearn: (page: string) => void; onStart: (skill: Skill, me: Side) => void }) {
   const [skill, setSkill] = useState<Skill>('normal'), dark = side === 'shadow', theirs = dark ? 'free' : 'shadow';
   return (
     <>
@@ -443,6 +443,7 @@ export function Begin({ side, onStart }: { side: 'free' | 'shadow'; onStart: (sk
         </ul>
         {dark && <p>You meet one of three opponents: one walks steadily, one runs for Mount Doom, one takes the war to you. The app tells you which one when the game ends.</p>}
         <p className="hint">The app never sees your cards. It only counts how many you hold.</p>
+        <button type="button" className="btn" onClick={() => onLearn('first')}>See a sample first turn</button>
         <h2 id="skill">How strong {dark ? 'are the Free Peoples' : 'is the Shadow'}?</h2>
         <div className="choices" role="group" aria-labelledby="skill">{SKILL_TEXT.map(([k, name]) => <button key={k} type="button" className="btn" aria-pressed={skill === k} onClick={() => setSkill(k)}>{name}</button>)}</div>
         <p className="hint">{SKILL_TEXT.find(([k]) => k === skill)![2]} The dice and rules are the same at every level.</p>

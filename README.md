@@ -4,7 +4,8 @@ A helper for playing *War of the Ring* (2nd Edition) alone on the real board. Yo
 
 **Play it: [solo.kdc.sh/war-of-the-ring](https://solo.kdc.sh/war-of-the-ring/)**. It also works offline once opened.
 
-**Working now (0.6):** guided setup (or skip it), then the whole game, from either side. The app rolls its own dice, holds its own cards, draws the Hunt tiles, and shows each move on the map with what to change on your board. You roll your own dice, keep your own cards, and tell the app what you do. It never sees your hand, only how many cards you hold.
+**Working now (0.7):** guided setup (or skip it), then the whole game, from either side. The app rolls its own dice, holds its own cards, draws the Hunt tiles, and shows each move on the map with what to change on your board. You roll your own dice, keep your own cards, and tell the app what you do. It never sees your hand, only how many cards you hold.
+New to the game? **Learn the game** teaches it in short lessons with pictures, for either side, with a quick refresher for when you come back.
 The app plays at three levels: Easy, Normal and Hard. All use the same rules and dice. Play as the Shadow and you meet one of three Free Peoples opponents: a steady walker, a runner for Mount Doom, or a captain who takes the war to you.
 
 **At the table:** a history of every action with its details, suggestions for your move when you ask, a short How to play guide with rulebook pages, saved games with export and import, text sizes, night colours, a screen that stays awake, and full screen. It installs as an app and works offline.

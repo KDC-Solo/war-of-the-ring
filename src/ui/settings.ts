@@ -49,6 +49,15 @@ export function useKeepAwake() {
   return { on, setOn, held };
 }
 
+// ---- learning the game -----------------------------------------------------------------------------------
+/** The pages of the lessons already seen. */
+export function useLearning() {
+  const [seen, setSeen] = useState<string[]>(() => { try { const l: unknown = JSON.parse(get('wotr.learned') ?? '[]'); return Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string') : []; } catch { return []; } });
+  useEffect(() => { if (seen.length) put('wotr.learned', JSON.stringify(seen)); }, [seen]);
+  return { seen, saw: (id: string) => setSeen((l) => (l.includes(id) ? l : [...l, id])) };
+}
+export type Learning = ReturnType<typeof useLearning>;
+
 // ---- coming back after a break -----------------------------------------------------------------------------
 /** Longer away than this and the rules may need refreshing: more than a dinner, less than a night. */
 const BREAK = 3 * 60 * 60 * 1000;

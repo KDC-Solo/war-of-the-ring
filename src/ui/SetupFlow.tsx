@@ -44,7 +44,7 @@ const lines = (side: SideName): Record<number, Line[]> => ({
 
 const firstOpen = (s: GameState, ns: readonly Nation[]): Nation => ns.find((n) => unplaced(s, [n]).length > 0) ?? ns[0]!;
 
-export function SetupFlow({ game, onMarks }: { game: Game; onMarks: (m: Marks | null) => void }) {
+export function SetupFlow({ game, onMarks, onLearn }: { onLearn: (page: string) => void; game: Game; onMarks: (m: Marks | null) => void }) {
   const { s, commit } = game;
   const side: SideName = s.side ?? 'free';
   const step = Math.min(s.step, STEPS.length - 1);
@@ -106,6 +106,7 @@ export function SetupFlow({ game, onMarks }: { game: Game; onMarks: (m: Marks | 
             ))}
           </div>
         )}
+        {step === 0 && <div className="skip"><button type="button" className="btn" onClick={() => onLearn('')}>Learn the game</button><span className="hint">New to it? Short lessons with pictures.</span></div>}
         <div className="skip">
           <button type="button" className="btn" onClick={() => commit(finishSetup(placeAll(s, [...FREE_NATIONS, ...SHADOW_NATIONS])))}>Skip setup</button>
           <span className="hint">If your board is ready. {step > 0 && <>You play {side === 'free' ? 'the Free Peoples' : 'the Shadow'}.</>}</span>

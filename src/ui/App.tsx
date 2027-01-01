@@ -6,13 +6,14 @@ import { Icon, SettlementIcon } from './icons';
 import { Begin, PlayFlow } from './PlayFlow';
 import { RegionCard } from './RegionCard';
 import { idOf } from '../engine/game/describe';
+import { LessonSheet } from './Lessons';
 import { SetupFlow, placeByTap } from './SetupFlow';
 import { Sheet } from './Sheet';
 import { useGame } from './useGame';
 import { GuideSheet, Welcome } from './Guide';
 import { HistorySheet } from './HistorySheet';
 import { Saves } from './Saves';
-import { TEXT_SIZES, canStayAwake, useKeepAwake, useSitting, useTextSize, type Sitting } from './settings';
+import { TEXT_SIZES, canStayAwake, useKeepAwake, useLearning, useSitting, useTextSize, type Sitting } from './settings';
 import { usePlay, type Play } from './usePlay';
 import { useNewVersion, useScreen, type Screen } from './useScreen';
 
@@ -47,6 +48,9 @@ export function App() {
   const [found, setFound] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'menu' | 'find' | 'history' | null>(null);
   const [guide, setGuide] = useState<string | null>(null);
+  /** The lesson page on screen; '' is the list of lessons. */
+  const [lesson, setLesson] = useState<string | null>(null);
+  const learning = useLearning();
   /** Something from the history, shown on the map. */
   const [past, setPast] = useState<{ marks: Marks; title: string } | null>(null);
   /** A place from the list of board changes, pointed out on the map. */
@@ -78,6 +82,7 @@ export function App() {
   // Finding a region moves the view there, but leaves the setup marks alone.
   const shown: Marks | null = found ? { ...(marks ?? { regions: [] }), focus: [found, ...region(found).adjacent], key: `find-${found}` } : spot !== null ? { ...(marks ?? { regions: [] }), focus: [idOf(spot), ...region(idOf(spot)).adjacent], key: `spot-${spot}` } : past?.marks ?? marks;
 
+  const me = play.table ? play.table.me : s.side === 'shadow' ? 1 : 0;
   return (
     <div className={`app${folded ? ' folded' : ''}`}>
       <header className="ribbon">
@@ -98,13 +103,14 @@ export function App() {
           <Icon name={folded ? 'up' : 'down'} size={18} />{folded && (s.stage === 'setup' && !play.table ? 'Back to setup' : 'Back to the game')}
         </button>
         {/* A game in progress comes first: it may have come from a file, on a device that never did the setup. */}
-        {play.table ? <PlayFlow spot={spot} onSpot={(r) => { close(); setPast(null); setSpot(r === spot ? null : r); }} play={play} onMarks={setMarks} sitting={sitting} onGuide={setGuide} /> : s.stage === 'setup' ? <SetupFlow game={game} onMarks={setMarks} /> : <Begin side={s.side ?? 'free'} onStart={play.start} />}
+        {play.table ? <PlayFlow spot={spot} onSpot={(r) => { close(); setPast(null); setSpot(r === spot ? null : r); }} play={play} onMarks={setMarks} sitting={sitting} onGuide={setGuide} onLearn={setLesson} /> : s.stage === 'setup' ? <SetupFlow game={game} onMarks={setMarks} onLearn={setLesson} /> : <Begin onLearn={setLesson} side={s.side ?? 'free'} onStart={play.start} />}
       </aside>
       {selected && <RegionCard id={selected} state={view} onClose={close} onGo={goTo} />}
       {sheet === 'find' && <FindSheet onClose={() => setSheet(null)} onPick={goTo} />}
       {sheet === 'history' && play.table && <HistorySheet me={play.table.me} history={play.table.history} onClose={() => setSheet(null)} onShow={(m, title) => { close(); setSpot(null); setPast({ marks: m, title }); setSheet(null); }} />}
-      {guide !== null && <GuideSheet me={play.table ? play.table.me : s.side === 'shadow' ? 1 : 0} chapter={guide} onClose={() => setGuide(null)} />}
-      {sitting.away !== null && guide === null && play.table && play.table.stop.type !== 'over' && <Welcome me={play.table.me} g={play.table.g} away={sitting.away} onGuide={() => { sitting.welcomed(); setGuide(''); }} onClose={sitting.welcomed} />}
+      {guide !== null && <GuideSheet me={me} learning={learning} onLearn={setLesson} chapter={guide} onClose={() => setGuide(null)} />}
+      {sitting.away !== null && guide === null && play.table && play.table.stop.type !== 'over' && <Welcome me={play.table.me} g={play.table.g} away={sitting.away} onGuide={() => { sitting.welcomed(); setGuide(''); }} onLearn={setLesson} onClose={sitting.welcomed} />}
+      {lesson !== null && <LessonSheet me={me} at={lesson} learning={learning} onGo={setLesson} onClose={() => setLesson(null)} />}
       {sheet === 'menu' && <MenuSheet play={play} settings={{ theme, flip, text, awake, sitting }} screen={screen} onClose={() => setSheet(null)} onNew={() => { close(); play.end(); game.restart(); setSheet(null); }} />}
     </div>
   );
