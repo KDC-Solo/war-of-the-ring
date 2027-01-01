@@ -148,7 +148,7 @@ export function changes(a: Game, b: Game, me: Side = FP): Change[] {
     if (a.ctrl[r] !== b.ctrl[r]) {
       const own = HOME[r] === b.ctrl[r];
       say('flag', own ? `${regionName(r)} is free again: take the marker off.` : `Put a ${b.ctrl[r] === SH ? 'Shadow' : 'Free Peoples'} marker on ${regionName(r)}${VP[r] ? ` (${count(VP[r]!, 'point')})` : ''}.`, r);
-    } else if (a.siege[r] !== b.siege[r]) say('flag', b.siege[r] ? `${regionName(r)} is under siege: put the defenders in its Stronghold box.` : `The siege of ${regionName(r)} is over.`, r);
+    } else if (a.siege[r] !== b.siege[r]) say('flag', b.siege[r] ? `${regionName(r)} is under siege: put the defenders in ${HOME[r] === SH ? 'a red Stronghold box' : 'its Stronghold box'}, at the left edge of the board.` : `The siege of ${regionName(r)} is over: move the defenders from the Stronghold box back to the map.`, r);
   }
   for (const side of [SH, FP] as const) { const v = victoryPoints(b, side); if (v !== victoryPoints(a, side)) say('flag', `${side === SH ? 'Shadow' : 'Free Peoples'} victory points: ${v}.`); }
   for (let n = 0; n < N; n++) {

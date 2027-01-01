@@ -56,6 +56,13 @@ const FREE: Chapter[] = [
     { text: 'Every step draws a Hunt tile, without a roll. A tile with a Stop sign keeps you where you are.', page: 43 },
     { text: 'A turn without moving or hiding there costs 1 Corruption.', page: 43 },
   ] },
+  { id: 'boxes', title: 'The boxes on the board', icon: 'M4 4h7v7H4ZM13 4h7v16h-7ZM4 13h7v7H4Z', points: [
+    { text: 'Army boxes (three tall, pale boxes): only extra room. When a region is crowded, move figures into a free box and leave its numbered counter in the region. They still count as being there.', page: 26 },
+    { text: 'A region holds ten units at most, with or without an Army box.', page: 26 },
+    { text: 'Stronghold boxes (small, with pictures): for the defenders of a Stronghold under siege. The red ones are for any Shadow Stronghold. When the siege ends, the defenders go back to the map.', page: 31 },
+    { text: 'Fellowship box: the figures and counters of the Companions still with the Ring-bearers. Guide box: their cards, the Guide on top.', page: 36 },
+    { text: 'Hunt Box: dice set aside to hunt, every Eye rolled, and each die used to move the Fellowship.', page: 19 },
+  ] },
   { id: 'dicehints', title: 'Good habits', icon: 'M9 18h6M10 21h4M12 3a6 6 0 0 1 3.5 10.8c-.6.5-.9 1.2-.9 2.2H9.4c0-1-.3-1.7-.9-2.2A6 6 0 0 1 12 3Z', points: [
     { text: 'Move the Fellowship about once a turn, early in the turn when the Hunt Box is emptiest of your own dice.' },
     { text: 'Rest in Lórien or another haven when Corruption climbs.' },

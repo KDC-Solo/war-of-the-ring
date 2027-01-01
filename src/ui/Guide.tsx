@@ -27,7 +27,7 @@ export function GuideSheet({ me, chapter, learning, onLearn, onClose }: { me: Si
           return (
             <section key={c.id} id={`ch-${c.id}`}>
               <button type="button" aria-expanded={on} onClick={() => setOpen(on ? '' : c.id)}><Mark d={c.icon} /><span>{c.title}</span><Icon name={on ? 'up' : 'down'} size={18} /></button>
-              {on && <>{!word && <Picture page={pagesOf(me).find((p) => p.id === PICTURE_OF[c.id])!} />}<Points list={c.points} /></>}
+              {on && <>{!word && PICTURE_OF[c.id] && <Picture page={pagesOf(me).find((p) => p.id === PICTURE_OF[c.id])!} />}<Points list={c.points} /></>}
             </section>
           );
         })}

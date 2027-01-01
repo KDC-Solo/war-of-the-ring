@@ -32,6 +32,12 @@ describe('What to change on the board', () => {
     expect(told((g) => { g.guide = GOLLUM; }).join()).toContain('Gollum card in the Guide box');
     expect(told((g) => { g.chr[SARUMAN] = ORTHANC; }).join()).toContain('Put Saruman’s figure in Orthanc');
   });
+  it('says where the defenders of a siege go, and when they come back', () => {
+    const r = at('helms_deep'), dark = at('moria');
+    expect(told((g) => { g.siege[r] = 1; }).join()).toContain('put the defenders in its Stronghold box');
+    expect(told((g) => { g.siege[dark] = 1; }).join()).toContain('in a red Stronghold box');
+    expect(told((g) => { g.siege[r] = 0; }, (g) => { g.siege[r] = 1; }).join()).toMatch(/Helm’s Deep is over: move the defenders|Helm's Deep is over: move the defenders/);
+  });
   it('points at the counter on the Political Track', () => {
     expect(told((g) => { g.pol[6] = 3; }).join()).toContain('move the Sauron counter down to At War');
   });
