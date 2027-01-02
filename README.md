@@ -1,4 +1,4 @@
-# War of the Ring: Solo Companion
+# Unofficial Solo Companion for War of the Ring
 
 A helper for playing *War of the Ring* (2nd Edition) alone on the real board. You play one side, the Free Peoples or the Shadow; the app plays the other, with a computer player of its own. You need the board game to play.
 
@@ -14,7 +14,6 @@ The app plays at three levels: Easy, Normal and Hard. All use the same rules and
 
 - **Now:** real games on a real board, fixing whatever is unclear or wrong.
 - **Later: expansions.** *Lords of Middle-earth* first, then *Warriors of Middle-earth* and *Kings of Middle-earth*. Each one starts only when a copy is on the table here, because every region, card and figure is checked against the real thing. No dates.
-- **Want to speed that up?** We are open to receiving any of these expansions (Second Edition, in English; new, or used if complete and as good as new). A copy here means work on it can start sooner. Please [open an issue](https://github.com/KDC-Solo/war-of-the-ring/issues/new) first, and keep addresses and other private details out of it, because issues are public. This is entirely optional: the app is free either way, and a gift doesn't come with a promised date.
 
 ## Run it
 

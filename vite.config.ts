@@ -30,9 +30,9 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png'],
       workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'] },
       manifest: {
-        name: 'War of the Ring: Solo Companion',
+        name: 'Unofficial Solo Companion for War of the Ring',
         short_name: 'WotR Solo',
-        description: 'You play the Free Peoples on your own board. The app plays the Shadow.',
+        description: 'Free, unofficial fan-made app to play War of the Ring (2nd Edition) solo. The app plays your opponent on your own board. You need the board game.',
         theme_color: '#23303a',
         background_color: '#efe4ca',
         display: 'standalone',

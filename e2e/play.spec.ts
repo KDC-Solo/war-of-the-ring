@@ -40,12 +40,13 @@ const useDie = (page: Page, name: string) => page.getByRole('group', { name: 'Yo
 const tap = (page: Page, id: string) => page.locator(`[data-region=${id}]`).dispatchEvent('click');
 
 test('says who owns what in the menu', async ({ page }) => {
+  // Search engines show these two: never as if it were the publisher's own.
+  await expect(page).toHaveTitle(/^Unofficial/);
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content', /unofficial.*You need the board game/);
   await page.getByRole('button', { name: 'Menu' }).click();
   await expect(page.getByText('© 2026 Ian Dela Cruz. All rights reserved.')).toBeVisible();
-  const write = page.getByRole('link', { name: 'Write to us on GitHub' });
-  await expect(write).toBeHidden();
   await page.getByText('Future expansions').click();
-  await expect(write).toHaveAttribute('href', /war-of-the-ring\/issues\/new$/);
+  await expect(page.getByText('This app plays the base game.')).toBeVisible();
   await page.getByText('Copyright, credits and privacy').click();
   await expect(page.getByText('needs written permission')).toBeVisible();
 });
