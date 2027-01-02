@@ -46,6 +46,28 @@ export const AREA: Record<string, Area> = Object.fromEntries(
 export const AREAS = Object.values(AREA);
 export const area = (id: string): Area => AREA[id]!;
 
+/** Lines that meet end to end, joined into longer ones, so a striped line runs on evenly past the joins. */
+function joined(lines: Pt[][]): Pt[][] {
+  const left = lines.map((l) => [...l]), out: Pt[][] = [], same = (p: Pt, q: Pt) => p[0] === q[0] && p[1] === q[1];
+  while (left.length) {
+    let run = left.pop()!;
+    for (;;) {
+      const end = run[run.length - 1]!, i = same(run[0]!, end) ? -1 : left.findIndex((l) => same(l[0]!, end) || same(l[l.length - 1]!, end));
+      if (i < 0) { if (same(run[0]!, end) || !left.some((l) => same(l[0]!, run[0]!) || same(l[l.length - 1]!, run[0]!))) break; run = run.reverse(); continue; }
+      const next = left.splice(i, 1)[0]!;
+      run = [...run, ...(same(next[0]!, end) ? next : next.reverse()).slice(1)];
+    }
+    out.push(run);
+  }
+  return out;
+}
+
+/** The lines round some regions. A border two of them share is drawn once; one that `but` also has is left out. */
+export function linesRound(ids: ReadonlySet<string>, but: ReadonlySet<string> = new Set()): Pt[][] {
+  const ours = BORDERS.filter((b) => (ids.has(b.a) || ids.has(b.b)) && !but.has(b.a) && !but.has(b.b)), shared = (b: Border) => ids.has(b.a) && ids.has(b.b);
+  return [...joined(ours.filter((b) => !shared(b)).map((b) => b.pts)), ...joined(ours.filter(shared).map((b) => b.pts))];
+}
+
 /** The outer frontier of each nation, for the coloured band along its inside edge. */
 export function frontier(id: string): string {
   const n = region(id).nation;

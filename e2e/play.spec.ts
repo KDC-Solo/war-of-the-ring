@@ -111,7 +111,11 @@ test('moves an army by tapping the map', async ({ page }) => {
   await useDie(page, 'Muster/Army');
   await page.getByRole('button', { name: 'Move armies' }).click();
   await page.waitForTimeout(500);
+  // Where it can start from: striped lines, and the rest of the map darker.
+  await expect(page.locator('.lit-line.choose path')).toHaveCount(2);
+  await expect(page.locator('.veil')).toHaveCount(1);
   await tap(page, 'edoras');
+  await expect(page.locator('.lit-line.picked path')).toHaveCount(2);
   await tap(page, 'folde');
   await page.getByRole('button', { name: 'One less Rohan Regular' }).click();
   await page.getByRole('button', { name: 'Move a second army too' }).click();
@@ -121,6 +125,28 @@ test('moves an army by tapping the map', async ({ page }) => {
   await page.getByRole('button', { name: 'Move both armies' }).click();
   await expect(page.locator('[data-piece=folde] .army')).toHaveCount(1);
   await expect(page.locator('[data-piece=minas_tirith] .army')).toHaveCount(0);
+});
+
+test('storms a Stronghold under siege with a button, not a second tap on the same place', async ({ page }) => {
+  await go(page);
+  await toMyTurn(page, ['Muster/Army', 'Muster', 'Muster', 'Event']);
+  // Put the Elves round Moria, with two Orcs inside.
+  await page.evaluate(() => {
+    const save = JSON.parse(localStorage.getItem('wotr.game.v1')!), turn = save.turns[save.turns.length - 1], g = turn.start, n = g.siege.length, moria = 27;
+    g.siege[moria] = 1; g.reg[6 * n + moria] = 2; g.reg[n + moria] = 1; g.eli[n + moria] = 2; g.ldr[n + moria] = 1; g.pol[1] = 3; g.act[1] = 1;
+    turn.log = []; turn.shown = []; localStorage.setItem('wotr.game.v1', JSON.stringify(save));
+  });
+  await page.reload();
+  await toMyTurn(page, ['Muster/Army', 'Muster', 'Muster', 'Event']);
+  await useDie(page, 'Muster/Army');
+  await page.getByRole('button', { name: 'Attack', exact: true }).click();
+  await expect(body(page)).toContainText('To storm a Stronghold you besiege, tap your army around it.');
+  await tap(page, 'moria');
+  await page.getByRole('button', { name: 'Storm the Stronghold' }).click();
+  await expect(body(page)).toContainText('Moria: storming the Stronghold.');
+  await expect(page.locator('.arrow-line')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.getByTestId('your-turn')).toHaveCount(0);
 });
 
 test('plays a real card the app knew nothing about', async ({ page }) => {

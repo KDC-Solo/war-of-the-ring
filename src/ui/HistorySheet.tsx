@@ -35,7 +35,7 @@ export function HistorySheet({ me, history, onClose, onShow }: { me: Side; histo
             {story.lines.map((l) => <p key={l}>{l}</p>)}
             {story.side !== -1 && <Result side={story.side} result={story.result} why={story.why} />}
             {story.side === -1 && <NewsList list={story.items} />}
-            <Board list={story.changes} title="What changed" spot={null} onSpot={(r) => onShow({ regions: [idOf(r)], focus: [idOf(r), ...region(idOf(r)).adjacent], key: `story-${open}-${r}` }, `Turn ${story.turn}: ${region(idOf(r)).name}`)} />
+            <Board list={story.changes} title="What changed" spot={null} onSpot={(r) => onShow({ regions: [idOf(r)], ...(story.side !== -1 && { side: story.side === FP ? 'free' as const : 'shadow' as const }), focus: [idOf(r), ...region(idOf(r)).adjacent], key: `story-${open}-${r}` }, `Turn ${story.turn}: ${region(idOf(r)).name}`)} />
             {story.side !== -1 && <HowItWent list={story.items} />}
             {(story.regions.length > 0 || places.length > 0) && (
               <button type="button" className="btn with-icon" onClick={() => onShow({

@@ -44,6 +44,7 @@ const FREE: Chapter[] = [
   { id: 'siege', title: 'Strongholds and sieges', icon: 'M4 20V9h3v2.5h2.5V9h5v2.5H17V9h3v11h-6v-4a2 2 0 0 0-4 0v4Z', points: [
     { text: 'Defenders of a Stronghold may fall back inside. Only five units fit.', page: 31 },
     { text: 'Besiegers hit only on 6, and get one round per attack unless they weaken an Elite.', page: 32 },
+    { text: 'To keep storming, attack again with another Army die, or a Character die if the army has a Leader, Companion, Nazgûl or Minion. Fresh troops may join by simply moving in.', page: 32 },
     { text: 'The besieged can attack out, or be freed by an army from next door.', page: 32 },
   ] },
   { id: 'politics', title: 'Nations and war', icon: 'M6 21V3M6 4h12l-3 4 3 4H6', points: [

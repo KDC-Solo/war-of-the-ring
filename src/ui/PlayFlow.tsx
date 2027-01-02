@@ -419,7 +419,7 @@ function CardQuestion({ t, beat, q, onAnswer, onMarks, hand, recap }: PanelProps
   }, [beat]);
   // The rules may forbid any card at all here.
   const barred = combat && me === FP && barredHere(t.g, b!.battle);
-  useLayoutEffect(() => { onMarks({ regions: b ? [idOf(b.battle.to)] : [], ...(b && b.battle.from !== b.battle.to ? { arrows: [[idOf(b.battle.from), idOf(b.battle.to)]] } : {}), key: `cards-${beat}` }); }, [beat]);
+  useLayoutEffect(() => { onMarks({ regions: b ? [idOf(b.battle.to)] : [], ...(b && { side: sideCls(b.battle.attacker) }), ...(b && b.battle.from !== b.battle.to ? { arrows: [[idOf(b.battle.from), idOf(b.battle.to)]] } : {}), key: `cards-${beat}` }); }, [beat]);
   return (
     <>
       <div className="panel-body" data-testid="combat">
@@ -529,7 +529,7 @@ function FlightQuestion({ t, beat, onAnswer, onMarks, recap }: PanelProps & { re
 /** You won the field: who moves in? */
 function AdvanceQuestion({ q, beat, onAnswer, onMarks, recap }: PanelProps & { q: Pick; recap: ReactNode }) {
   const b = q.about as Battle, [going, setGoing] = useState<Stack>(() => copyStack(q.options[0] as Stack)), wrong = advanceProblem(b.army, going);
-  useLayoutEffect(() => { onMarks({ regions: [idOf(b.to)], arrows: [[idOf(b.from), idOf(b.to)]], focus: [idOf(b.from), idOf(b.to)], key: `advance-${beat}` }); }, [beat]);
+  useLayoutEffect(() => { onMarks({ regions: [idOf(b.to)], side: sideCls(b.attacker), arrows: [[idOf(b.from), idOf(b.to)]], focus: [idOf(b.from), idOf(b.to)], key: `advance-${beat}` }); }, [beat]);
   return (
     <>
       <div className="panel-body" data-testid="question">

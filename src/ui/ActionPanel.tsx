@@ -9,7 +9,7 @@ import { CARDS, POWER_TOO_GREAT, TOM_BOMBADIL } from '../engine/game/cardlist';
 import { cardProblem } from '../engine/game/cards';
 import { FACE_NAME, describeAct, describeChoice, idOf, nationName, stackText, who } from '../engine/game/describe';
 import { groupLevel, reach, separateReach } from '../engine/game/hunt';
-import { MOUTH, SARUMAN, WITCH_KING, armyAt, atWar, companions, nazgulAt, onTable, copyStack, isLed, stackUnits, type Face, type Game, type Stack } from '../engine/game/state';
+import { MOUTH, SARUMAN, WITCH_KING, armyAt, atWar, besieged, companions, nazgulAt, onTable, copyStack, isLed, stackUnits, type Face, type Game, type Stack } from '../engine/game/state';
 import type { Table } from '../engine/game/table';
 import { ArmyEditor } from './ArmyEditor';
 import type { Marks } from './BoardMap';
@@ -164,6 +164,9 @@ function ArmyMoves({ g, me, kind, die, onAct, onMarks }: { g: Game; me: Side; ki
     return [...new Set(marches(g, me).filter((x) => x.from === from).map((x) => x.to))];
   }, [g, kind, from]);
 
+  /** A siege is fought within one region: a button says so, as tapping the same place twice is hard to guess. */
+  const walls = kind === 'attack' && from !== null && ends.includes(from), shutIn = walls && besieged(g, me, from);
+
   const choose = (r: number) => { setFrom(r); setTo(null); const s = armyAt(g, me, r); setArmy(kind === 'attack' ? { ...able(s, (n) => atWar(g, n)), chars: s.chars.slice() } : able(s, () => true)); };
   const aim = (r: number) => {
     setTo(r);
@@ -190,8 +193,11 @@ function ArmyMoves({ g, me, kind, die, onAct, onMarks }: { g: Game; me: Side; ki
   return (
     <div className="steps">
       {done.map((m, i) => <p key={i} className="done-step">{stackText(m.army)}: {regionName(m.from)} to {regionName(m.to)}</p>)}
-      <p className="say">{from === null ? <>Tap the army {kind === 'attack' ? 'that attacks' : done.length ? 'that moves second' : 'that moves'}.</> : <><b>{regionName(from)}</b>{to === null ? `. Now tap ${kind === 'attack' ? 'whom it attacks' : 'where it goes'}.` : <> to <b>{regionName(to)}</b></>}</>}
+      <p className="say">{from === null ? <>Tap the army {kind === 'attack' ? 'that attacks' : done.length ? 'that moves second' : 'that moves'}.</> : <><b>{regionName(from)}</b>{to === null ? (walls && ends.length === 1 ? '' : `. Now tap ${kind === 'attack' ? 'whom it attacks' : 'where it goes'}.`) : to === from ? (shutIn ? ': attacking the army outside the walls.' : ': storming the Stronghold.') : <> to <b>{regionName(to)}</b></>}</>}
         {from !== null && <button type="button" className="link" onClick={() => { setFrom(null); setTo(null); setArmy(null); }}>Other army</button>}</p>
+      {walls && to === null && <button type="button" className="btn primary" onClick={() => aim(from!)}>{shutIn ? 'Attack the army outside the walls' : 'Storm the Stronghold'}</button>}
+      {kind === 'attack' && from === null && starts.some((r) => g.siege[r] && !besieged(g, me, r)) && <p className="hint">To storm a Stronghold you besiege, tap your army around it.</p>}
+      {from !== null && to === from && !shutIn && <p className="hint">You hit on a 6, for one round. Each Elite you turn into a Regular buys another round. To go on after that, attack again with another die.</p>}
       {from === null && alone && <p className="hint">With a Character die: one army with {me === SH ? 'a Nazgûl or Minion' : 'a Leader or Companion'}.</p>}
       {from === null && starts.length === 0 && <p className="hint">No army can do that now.</p>}
       {all && army && <ArmyEditor all={all} value={army} onChange={(s) => setArmy(copyStack(s))} />}

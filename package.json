@@ -1,7 +1,7 @@
 {
   "name": "war-of-the-ring-solo",
   "private": true,
-  "version": "0.9.0",
+  "version": "0.9.1",
   "license": "UNLICENSED",
   "type": "module",
   "description": "Solo companion for War of the Ring (2nd Edition): you play the Free Peoples on the real board, the app plays the Shadow.",

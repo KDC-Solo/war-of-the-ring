@@ -5,7 +5,7 @@ import { memo, useEffect, useMemo, type ReactNode } from 'react';
 import { NATION_NAME, region, sideOf, type Nation } from '../engine/regions';
 import { units, type Figures } from '../engine/setup';
 import { FIGURE_PATH, Icon, SETTLEMENT_PATH, type FigureKind } from './icons';
-import { AREA, AREAS, BORDERS, MAP_H, MAP_W, PEAKS, TREES, area, frontier, outlinePath, pathOf } from './mapGeometry';
+import { AREA, AREAS, BORDERS, MAP_H, MAP_W, PEAKS, TREES, area, frontier, linesRound, outlinePath, pathOf } from './mapGeometry';
 import { usePanZoom, type Box } from './usePanZoom';
 
 /** What the current instruction points at. */
@@ -24,7 +24,7 @@ export interface Marks {
   /** The lit regions are answers: tapping one gives it. With `anywhere`, so does any other region. */
   pick?: (id: string) => void;
   anywhere?: boolean;
-  /** Whose moves the arrows are. */
+  /** Whose move is shown. While the lit regions are answers, it colours only the arrows. */
   side?: 'free' | 'shadow';
   /** The board as it stood then, if not as it stands now. */
   view?: BoardView;
@@ -189,6 +189,13 @@ export function BoardMap({
 
   const lit = useMemo(() => new Set(marks?.regions ?? []), [marks]);
   const chosen = marks?.chosen ?? [];
+  const lines = useMemo(() => {
+    const picked = new Set(marks?.chosen ?? []), path = (ls: ReturnType<typeof linesRound>) => ls.map((l) => pathOf(l)).join('');
+    return { lit: path(linesRound(new Set([...lit].filter((id) => !picked.has(id))), picked)), chosen: path(linesRound(picked)) };
+  }, [marks, lit]);
+  // The rest of the map goes darker, unless every region is an answer or you are looking at one yourself.
+  const veiled = (lit.size > 0 || chosen.length > 0) && !marks?.anywhere && !selected;
+  const tone = marks?.pick || !marks?.side ? 'choose' : marks.side;
   const sel = selected ? region(selected) : null;
   const close = s >= 1.15;
   // Pieces keep a readable size from afar and grow more slowly than the map close up.
@@ -225,6 +232,19 @@ export function BoardMap({
               );
             })}
           </g>
+          {veiled && <path className="veil" d={`M-3000-3000H6000V6000H-3000Z${AREAS.filter((a) => lit.has(a.id) || chosen.includes(a.id) || a.id === spotted).map((a) => a.d).join('')}`} />}
+          {lines.lit && (
+            <g className={`lit-line ${tone}`}>
+              <path className="lit-edge" d={lines.lit} strokeWidth={8 / s} />
+              <path d={lines.lit} strokeWidth={6 / s} strokeDasharray={`${12 / s} ${8 / s}`} />
+            </g>
+          )}
+          {lines.chosen && (
+            <g className="lit-line picked">
+              <path className="lit-edge" d={lines.chosen} strokeWidth={9 / s} />
+              <path d={lines.chosen} strokeWidth={5 / s} />
+            </g>
+          )}
           {sel && (
             <path className="no-way" d={BORDERS.filter((b) => b.kind === 'blocked' && (b.a === sel.id || b.b === sel.id)).map((b) => pathOf(b.pts)).join('')} />
           )}
@@ -292,7 +312,7 @@ export function BoardMap({
           {spotted && <g className="spot" data-spot={spotted}><path className="spot-edge" d={area(spotted).d} /><path className="spot-line" d={area(spotted).d} /></g>}
           {marks?.arrows && (
             <g className={`arrows ${marks.side ?? 'shadow'}`}>
-              {marks.arrows.map(([a, b], i) => <Arrow key={i} from={spot(a)} to={spot(b)} scale={ps} />)}
+              {marks.arrows.map(([a, b], i) => a !== b && <Arrow key={i} from={spot(a)} to={spot(b)} scale={ps} />)}
             </g>
           )}
         </g>
