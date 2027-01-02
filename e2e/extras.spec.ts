@@ -174,7 +174,8 @@ test('after an undo it says which places to put back', async ({ page }) => {
   // The Shadow may move twice in a row. Wait for a move that is followed by something of yours.
   for (let i = 0; i < 20; i++) {
     await play(page, async () => (await id(page)) === 'rival-move' && (await page.locator('.todo-region').count()) > 0);
-    await expect(page.locator('.todo-region').first()).toContainText(/(Take off|Put on|Move).*Now/s);
+    // A place that a later line changes again says how it stands only there, so look at the whole list.
+    await expect(page.getByTestId('todo')).toContainText(/(Take off|Put on|Move).*Now/s);
     place = (await page.locator('.todo-region .todo-text > b').first().evaluate((b) => b.firstChild!.textContent))!;
     await page.locator('.panel-foot .primary').click();
     if ((await id(page)) === 'your-turn') break;
