@@ -139,6 +139,13 @@ test('storms a Stronghold under siege with a button, not a second tap on the sam
   });
   await page.reload();
   await toMyTurn(page, ['Muster/Army', 'Muster', 'Muster', 'Event']);
+  // The siege is always in view, and a tap explains it.
+  await expect(page.getByTestId('siege')).toContainText('Your 3 around their 2');
+  await page.getByTestId('siege').click();
+  const sheet = page.getByRole('dialog', { name: 'Siege of Moria' });
+  await expect(sheet).toContainText('You hit only on a 6');
+  await expect(sheet).toContainText('You have 2 Elites there.');
+  await sheet.getByRole('button', { name: 'Close' }).click();
   await useDie(page, 'Muster/Army');
   await page.getByRole('button', { name: 'Attack', exact: true }).click();
   await expect(body(page)).toContainText('To storm a Stronghold you besiege, tap your army around it.');

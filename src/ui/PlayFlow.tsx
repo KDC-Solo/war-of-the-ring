@@ -23,6 +23,7 @@ import { COUNTER, NationsRow, RingCount, StepPicture } from './pictures';
 import type { Marks } from './BoardMap';
 import { CardPicker, type Barred } from './CardPicker';
 import { AskCards, CardsButton, MyCards, type Page } from './MyCards';
+import { SiegeRow } from './SiegeRow';
 import { DieFace, Pips } from './dice';
 import { Icon } from './icons';
 import type { Play } from './usePlay';
@@ -189,6 +190,7 @@ export function PlayFlow({ play, onMarks, sitting, onGuide, onLearn, spot, onSpo
       <Score g={g} me={t.me} />
       <FellowshipRow g={g} me={t.me} />
       <NationsRow g={g} />
+      <SiegeRow g={g} me={t.me} />
       {play.trouble && <p className="warn" role="alert">{play.trouble}</p>}
       {first ? <MyMove key={`own-${beat}`} {...{ t, own, steps, onMarks, spot, onSpot }} ask={drew && ask} onNext={() => setRead(own)} />
         : s.type === 'rival' ? <RivalMove key={beat} {...props} deed={deed!} onBack={own ? () => setRead(null) : undefined} {...{ steps, heard, board, ask, spot, onSpot, reminder }} />
@@ -323,7 +325,7 @@ function wording(q: Pick, g: Game): { title: string; hint?: string; label: (o: u
     case 'into_siege': return { title: `${regionName(b.to)}: fight or fall back?`, hint: 'Inside the Stronghold five units fit, and the enemy hits only on 6.', label: yes('Fall back into the Stronghold', 'Fight in the field') };
     case 'white_rider': return { title: 'The White Rider', hint: 'Gandalf can give up his Leadership to cancel all Nazgûl Leadership in this battle.', label: yes('Yes, silence the Nazgûl', 'No') };
     case 'casualty': return { title: `You take ${about.hits} ${about.hits === 1 ? 'hit' : 'hits'} in ${regionName(about.region!)}`, hint: 'Choose what you lose.', label: (o) => lossText(o as Loss) };
-    case 'press_on': return { title: b.kind === 'siege' ? 'Storm on?' : 'Press on?', hint: b.kind === 'siege' ? 'Another round costs you: an Elite becomes a Regular.' : 'If you go on, the enemy may retreat.', label: (o) => (o === null || o === false ? 'Stop the attack' : o === true ? 'Fight another round' : `Go on: ${lossText(o as Loss)}`) };
+    case 'press_on': return { title: b.kind === 'siege' ? 'Storm on?' : 'Press on?', hint: b.kind === 'siege' ? 'Another round costs you: an Elite becomes a Regular. If you stop, the siege goes on, and you can attack again with another die.' : 'If you go on, the enemy may retreat.', label: (o) => (o === null || o === false ? 'Stop the attack' : o === true ? 'Fight another round' : `Go on: ${lossText(o as Loss)}`) };
     case 'retreat': return { title: `Retreat from ${regionName(b.to)}?`, label: (o) => (o === -1 ? (b.round > 1 || b.army ? 'Stand and fight' : 'Into the Stronghold') : place(o)), region };
     case 'hero': return { title: 'Whose Leadership do you give up?', label: (o) => who(o as number) };
     case 'slay': case 'heroic_death': return { title: q.why === 'slay' ? 'Whom do you slay?' : 'Heroic Death: who falls?', label: (o) => { const x = o as { leader?: number; character?: number } | null; return !x ? 'Nobody' : x.character !== undefined ? who(x.character) : x.leader === 6 ? 'A Nazgûl' : `A ${nationName(x.leader!)} Leader`; } };

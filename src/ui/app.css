@@ -191,6 +191,9 @@ tbody tr { border-top: 1px solid var(--line); }
 .ftrack i, .ftrack-key i { width: 14px; height: 14px; border-radius: 50%; } .ftrack .progress, .ftrack-key .progress { background: var(--free); } .ftrack .corrupt, .ftrack-key .corrupt { background: var(--shadow); }
 .ftrack-key { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 0.88rem; } .ftrack-key span { display: flex; align-items: center; gap: 6px; }
 .fellow-facts { display: grid; grid-template-columns: max-content 1fr; gap: 10px 14px; margin: 14px 0 0; } .fellow-facts dt { color: var(--ink-2); font-size: 0.88rem; padding-top: 1px; } .fellow-facts dd { margin: 0; }
+.siege-row { flex: none; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 5px 18px; border: 0; border-bottom: 1px solid var(--line); background: var(--next-soft); color: inherit; text-align: left; }
+.siege-row > span { display: flex; flex-direction: column; } .siege-row small { color: var(--ink-2); font-size: 0.72rem; } .siege-row b { font-size: 0.88rem; line-height: 1.25; } .siege-row .siege-short { margin-left: auto; font-size: 0.84rem; text-align: right; }
+.siege-facts > div { display: contents; }
 .fellow-list { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .ring-count { display: flex; gap: 5px; height: 17px; } .ring-count .gold { stroke: #b8860f; } .ring-count .eye { stroke: var(--shadow); } .ring-count .gone { stroke: var(--line); }
 .bar { display: flex; gap: 2px; } .bar i { flex: 1; height: 7px; border-radius: 2px; background: var(--line); }
